@@ -1,0 +1,8 @@
+/target/
+commute_costs.json
+ios-app/build/
+ios-app/Frameworks/
+ios-app/*.xcodeproj
+ios-app/*.xcworkspace
+.DS_Store
+Thumbs.db

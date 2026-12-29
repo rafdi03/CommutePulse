@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CommutePulse · Studio 3 Widget Home Screen iPhone 11 Pro</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
+      background: #070b14; color: #f8fafc; min-height: 100vh;
+      display: grid; grid-template-columns: minmax(410px, 500px) minmax(0, 1fr); gap: 24px;
+      padding: 20px 28px; align-items: start;
+    }
+    @media (max-width: 960px) { body { grid-template-columns: 1fr; padding: 14px; justify-items: center; } }
+    button, input, select { font-family: inherit; color: inherit; }
+    button { border: none; background: none; cursor: pointer; }
+
+    /* ===== LEFT: AUTHENTIC IPHONE 11 PRO HOME SCREEN (375x812) ===== */
+    .stage { display: flex; flex-direction: column; align-items: center; position: sticky; top: 18px; }
+    .iphone {
+      width: 375px; height: 812px; border-radius: 50px; padding: 12px;
+      background: linear-gradient(145deg, #273248, #0f1623);
+      box-shadow: 0 32px 90px rgba(0,0,0,0.8), 0 0 0 1.5px rgba(255,255,255,0.18), inset 0 0 4px rgba(255,255,255,0.15);
+      position: relative;
+    }
+    .screen {
+      width: 100%; height: 100%; border-radius: 40px; overflow: hidden;
+      position: relative; display: flex; flex-direction: column;
+      background-size: cover; background-position: center;
+      transition: background 0.25s ease;
+    }
+    .wp-sunset { background: linear-gradient(160deg, #ff9966 0%, #c850c0 45%, #3b5998 82%, #192f6a 100%); }
+    .wp-forest { background: linear-gradient(180deg, #4f6f52 0%, #2b4432 45%, #16261d 100%); }
+    .wp-frost { background: linear-gradient(165deg, #748cab 0%, #99a8bd 45%, #c59b7d 78%, #2e3440 100%); }
+    .wp-oled { background: radial-gradient(circle at 50% 15%, #172554 0%, #050811 72%); }
+
+    /* iPhone 11 Pro Notch & Status Bar */
+    .statusbar {
+      height: 44px; padding: 12px 24px 0; display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.35); z-index: 10; position: relative;
+    }
+    .notch {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 172px; height: 26px; background: #000; border-radius: 0 0 18px 18px;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .notch::before { content: ""; width: 42px; height: 4px; border-radius: 4px; background: #1e293b; }
+    .notch::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #0f172a; border: 1px solid #1e293b; }
+    .sysicons { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+
+    /* Home Screen Widget Grid */
+    .homescreen {
+      flex: 1; padding: 10px 15px 6px; display: flex; flex-direction: column; gap: 7px; overflow: hidden;
+    }
+    .w-slot { display: flex; flex-direction: column; align-items: center; }
+    .w-card {
+      width: 100%; border-radius: var(--w-rad, 22px); padding: 11px 13px;
+      transition: all 0.2s ease; overflow: hidden; position: relative;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.22);
+    }
+    .w-cap {
+      margin-top: 3px; font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,0.92);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.55); letter-spacing: 0.1px;
+    }
+
+    /* Widget Visual Themes (matched to user screenshots + 2026 iOS Liquid Glass) */
+    .th-glass .w-card {
+      background: rgba(255, 255, 255, 0.28); backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255,255,255,0.38); color: #0f172a;
+    }
+    .th-glass .w-muted { color: rgba(15, 23, 42, 0.72); }
+    .th-glass .w-pill { background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.45); color: #0f172a; }
+    .th-glass .w-pill.soon { background: rgba(16,185,129,0.24); border-color: rgba(5,150,105,0.55); }
+    .th-glass .w-pill.soon b { color: #047857; }
+
+    .th-oled .w-card {
+      background: rgba(11, 17, 32, 0.88); backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.14); color: #f8fafc;
+    }
+    .th-oled .w-muted { color: #94a3b8; }
+    .th-oled .w-pill { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.11); color: #f8fafc; }
+    .th-oled .w-pill.soon { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.45); }
+    .th-oled .w-pill.soon b { color: #34d399; }
+
+    .th-cream .w-card {
+      background: #fdfae6; border: 2px solid #c25e28; color: #172554;
+    }
+    .th-cream .w-muted { color: #475569; }
+    .th-cream .w-pill { background: #fff; border: 1px solid rgba(194,94,40,0.32); color: #172554; }
+    .th-cream .w-pill.soon { background: #dcfce7; border-color: #16a34a; }
+    .th-cream .w-pill.soon b { color: #15803d; }
+
+    .th-forest .w-card {
+      background: rgba(45, 55, 44, 0.84); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.18); color: #f8fafc;
+    }
+    .th-forest .w-muted { color: #cbd5e1; }
+    .th-forest .w-pill { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.14); color: #f8fafc; }
+    .th-forest .w-pill.soon { background: rgba(34,197,94,0.22); border-color: rgba(74,222,128,0.5); }
+    .th-forest .w-pill.soon b { color: #4ade80; }
+
+    /* Widget Internals */
+    .w-head { display: flex; align-items: center; gap: 7px; }
+    .w-badge {
+      color: #fff; font-weight: 900; font-size: var(--w-f-sm, 11px);
+      padding: 3px 8px; border-radius: 8px; letter-spacing: 0.2px; flex: 0 0 auto;
+    }
+    .w-title { font-weight: 800; font-size: var(--w-f-md, 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .w-sub { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .w-nav { display: flex; gap: 4px; margin-left: auto; align-items: center; flex: 0 0 auto; }
+    .w-nav button {
+      width: 21px; height: 21px; border-radius: 50%; background: rgba(148,163,184,0.25);
+      font-weight: 900; font-size: 11px; display: grid; place-items: center;
+    }
+    .w-nav button:hover { background: #38bdf8; color: #051122; }
+    .w-etas { display: flex; gap: 6px; margin-top: 8px; }
+    .w-pill {
+      flex: 1; border-radius: 13px; padding: 6px 8px; font-variant-numeric: tabular-nums;
+    }
+    .w-pill b { display: block; font-size: var(--w-f-big, 15px); font-weight: 800; line-height: 1.1; }
+    .w-pill span { font-size: 9.5px; opacity: 0.85; }
+    .w-foot { display: flex; justify-content: space-between; font-size: 9.5px; margin-top: 6px; font-weight: 600; }
+
+    /* Widget 2 Map & 5-Mode Dock */
+    .w-map {
+      width: 100%; height: 92px; border-radius: 14px; overflow: hidden; margin-top: 6px;
+      border: 1px solid rgba(255,255,255,0.22); position: relative; background: #0f172a;
+    }
+    .w-map-tall { height: 82px; margin-top: 6px; }
+    .w-live-tag {
+      position: absolute; top: 6px; left: 6px; z-index: 500;
+      background: rgba(15,23,42,0.78); backdrop-filter: blur(8px); color: #fff;
+      font-size: 9.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .w-live-tag i { width: 6px; height: 6px; border-radius: 50%; background: #10b981; display: inline-block; }
+    .w-modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 6px; text-align: center; }
+    .w-modes div { border-radius: 10px; padding: 4px 2px; background: rgba(148,163,184,0.18); font-variant-numeric: tabular-nums; }
+    .w-modes small { display: block; font-size: 8.5px; font-weight: 800; opacity: 0.78; }
+    .w-modes b { font-size: 12px; font-weight: 900; }
+
+    /* Bottom iOS Home Screen Dots & Dock */
+    .dots { display: flex; justify-content: center; gap: 6px; padding: 2px 0 4px; }
+    .dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.4); }
+    .dots span.on { background: #fff; }
+    .dock {
+      margin: 0 14px 12px; padding: 10px 14px; border-radius: 28px;
+      background: rgba(255,255,255,0.24); backdrop-filter: blur(22px);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; justify-items: center;
+    }
+    .app-icon {
+      width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center;
+      font-size: 22px; box-shadow: 0 6px 14px rgba(0,0,0,0.28); text-decoration: none;
+    }
+    .homebar { width: 120px; height: 4.5px; border-radius: 5px; background: rgba(255,255,255,0.85); margin: 0 auto 7px; }
+
+    /* ===== RIGHT: LAPTOP CUSTOMIZER & EXPORT STUDIO ===== */
+    .studio {
+      background: #0e1525; border: 1px solid #1e293b; border-radius: 24px; padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .st-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .st-top h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+    .st-top p { font-size: 13px; color: #94a3b8; margin-top: 3px; }
+    .btn-link {
+      background: #1d4ed8; color: #fff; text-decoration: none; font-size: 12.5px; font-weight: 800;
+      padding: 9px 14px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .sec { margin-top: 18px; padding-top: 16px; border-top: 1px solid #1e293b; }
+    .sec h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.7px; color: #38bdf8; margin-bottom: 10px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+    .field label { display: block; font-size: 11.5px; font-weight: 700; color: #94a3b8; margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%; background: #141e33; border: 1px solid #263450; border-radius: 12px;
+      padding: 10px 12px; font-size: 13.5px; font-weight: 600; outline: none;
+    }
+    .field input:focus { border-color: #38bdf8; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+    .chip {
+      padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: #141e33; border: 1px solid #263450; color: #cbd5e1;
+    }
+    .chip.on { background: #38bdf8; color: #04101f; border-color: #38bdf8; }
+    .range-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .range-row input { flex: 1; accent-color: #38bdf8; }
+    .export-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .exp-btn {
+      background: #141e33; border: 1px solid #2a3b5c; border-radius: 14px; padding: 12px 10px; text-align: left;
+    }
+    .exp-btn:hover { border-color: #38bdf8; background: #192642; }
+    .exp-btn b { display: block; font-size: 13px; color: #fff; }
+    .exp-btn span { font-size: 11px; color: #94a3b8; }
+    .toast { margin-top: 10px; font-size: 12.5px; font-weight: 700; color: #34d399; min-height: 18px; }
+  </style>
+</head>
+<body class="th-oled">
+
+  <!-- LEFT: AUTHENTIC IPHONE 11 PRO HOME SCREEN WITH 3 FLOATING WIDGETS -->
+  <section class="stage">
+    <div class="iphone">
+      <div class="screen wp-sunset" id="screenEl">
+        <div class="statusbar">
+          <span id="iosClock">11:33</span>
+          <div class="notch"></div>
+          <div class="sysicons"><span>5G</span><span>WiFi</span><span>94%</span></div>
+        </div>
+
+        <div class="homescreen">
+          <!-- WIDGET 1: JADWAL ANTAR ARMADA DI HALTE TERPILIH -->
+          <div class="w-slot">
+            <div class="w-card" id="w1card"></div>
+            <div class="w-cap">1. Jadwal Halte · CommutePulse</div>
+          </div>
+
+          <!-- WIDGET 2: SELURUH ARMADA REALTIME -->
+          <div class="w-slot">
+            <div class="w-card" id="w2card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span class="w-title">Armada Realtime Jakarta</span>
+                <span class="w-sub w-muted" id="w2time">Live</span>
+              </div>
+              <div class="w-map">
+                <div id="w2leaflet" style="width:100%;height:100%"></div>
+                <div class="w-live-tag"><i></i><span id="w2total">261 live</span></div>
+              </div>
+              <div class="w-modes" id="w2modes"></div>
+            </div>
+            <div class="w-cap">2. Semua Armada Live · CommutePulse</div>
+          </div>
+
+          <!-- WIDGET 3: FULL FITUR -->
+          <div class="w-slot">
+            <div class="w-card" id="w3card">
+              <div id="w3top"></div>
+              <div class="w-map w-map-tall">
+                <div id="w3leaflet" style="width:100%;height:100%"></div>
+                <div class="w-live-tag"><i></i><span id="w3veh">Tracking...</span></div>
+              </div>
+              <div id="w3rec"></div>
+            </div>
+            <div class="w-cap">3. Full Fitur · CommutePulse</div>
+          </div>
+        </div>
+
+        <div class="dots"><span></span><span class="on"></span><span></span></div>
+
+        <div class="dock">
+          <a class="app-icon" href="/" title="Buka Aplikasi Lengkap" style="background:linear-gradient(135deg,#0ea5e9,#10b981);color:#fff;font-weight:900;font-size:16px">CP</a>
+          <a class="app-icon" href="/" title="Rute & Google Maps" style="background:#fff;color:#2563eb">🗺️</a>
+          <a class="app-icon" href="/?mobile=1" title="Mode HP App" style="background:#1e293b;color:#38bdf8">🚆</a>
+          <div class="app-icon" style="background:#10b981;color:#fff;font-size:18px;font-weight:800" id="dockSpend">Rp0</div>
+        </div>
+        <div class="homebar"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: CUSTOMIZABLE WIDGET STUDIO ON LAPTOP -->
+  <main class="studio">
+    <div class="st-top">
+      <div>
+        <h1>Studio 3 Widget Home Screen iPhone 11 Pro</h1>
+        <p>Sesuaikan tampilan 3 widget di samping persis seperti layar HP Anda sebelum disalin ke iPhone.</p>
+      </div>
+      <a class="btn-link" href="/">🧭 Buka Rute &amp; Peta Full</a>
+    </div>
+
+    <div class="sec">
+      <h3>1 · Tema &amp; Wallpaper iPhone</h3>
+      <div class="field"><label>Gaya Tampilan Widget (seperti referensi iWidget)</label></div>
+      <div class="chips" id="themeChips">
+        <button class="chip on" onclick="setTheme('th-oled', this)">OLED Dark 2026</button>
+        <button class="chip" onclick="setTheme('th-glass', this)">Kaca Frosted (Glass)</button>
+        <button class="chip" onclick="setTheme('th-cream', this)">Krem Minimal (iWidget)</button>
+        <button class="chip" onclick="setTheme('th-forest', this)">Hutan Matte</button>
+      </div>
+      <div class="field" style="margin-top:12px"><label>Wallpaper Home Screen</label></div>
+      <div class="chips" id="wpChips">
+        <button class="chip on" onclick="setWallpaper('wp-sunset', this)">Sunset Pastel</button>
+        <button class="chip" onclick="setWallpaper('wp-frost', this)">Awan Senja</button>
+        <button class="chip" onclick="setWallpaper('wp-forest', this)">Hutan Gelap</button>
+        <button class="chip" onclick="setWallpaper('wp-oled', this)">OLED Hitam</button>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="field">
+          <label>Ukuran Teks Widget (<span id="fontVal">100%</span>)</label>
+          <div class="range-row"><input type="range" min="85" max="115" value="100" oninput="setFontScale(this.value)" /></div>
+        </div>
+        <div class="field">
+          <label>Kelengkungan Sudut (<span id="radVal">22px</span>)</label>
+          <div class="range-row"><input type="range" min="12" max="28" value="22" oninput="setRadius(this.value)" /></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>2 · Titik Halte &amp; Rute yang Dipantau Widget</h3>
+      <div class="grid2">
+        <div class="field">
+          <label>Halte / Stasiun Widget 1 &amp; 3 (geser &lsaquo; / &rsaquo; di layar HP)</label>
+          <input id="inStop" value="St. Tanjung Barat" placeholder="Misal: St. Tanjung Barat, MRT Fatmawati" />
+        </div>
+        <div class="field">
+          <label>Prioritas Rekomendasi (Widget 3)</label>
+          <select id="inPrio" onchange="refreshAll()">
+            <option value="balanced">Seimbang (Waktu, Biaya, Jarak)</option>
+            <option value="fastest">Tercepat</option>
+            <option value="cheapest">Termurah</option>
+            <option value="shortest">Jarak Terdekat</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Dari (Widget 3)</label>
+          <input id="inFrom" value="St. Tanjung Barat" />
+        </div>
+        <div class="field">
+          <label>Ke Tujuan (Widget 3)</label>
+          <input id="inTo" value="MRT Fatmawati" />
+        </div>
+      </div>
+      <div class="chips" style="margin-top:10px">
+        <button class="chip" onclick="preset('St. Tanjung Barat','St. Tanjung Barat','MRT Fatmawati')">Tj. Barat → Fatmawati</button>
+        <button class="chip" onclick="preset('St. Bojong Gede','St. Bojong Gede','MRT Cipete')">Bojong Gede → Cipete</button>
+        <button class="chip" onclick="preset('MRT Fatmawati','MRT Fatmawati','Dukuh Atas')">Fatmawati → Dukuh Atas</button>
+        <button class="chip on" onclick="refreshAll()">↻ Terapkan ke Layar HP</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>3 · Unduh / Salin Sesuai Editan Anda ke iPhone 11 Pro</h3>
+      <p style="font-size:12.5px;color:#94a3b8;margin-bottom:10px">Tema (<b>OLED / Krem / Hutan / Kaca</b>), Halte, Rute, &amp; Ukuran Teks yang Anda pilih di atas langsung tertanam ke script di bawah ini:</p>
+      <div class="export-grid">
+        <button class="exp-btn" onclick="exportWidget(1, false)"><b>📋 Salin Widget 1</b><span>Script Halte &amp; Armada</span></button>
+        <button class="exp-btn" onclick="exportWidget(2, false)"><b>📋 Salin Widget 2</b><span>Script Peta Live</span></button>
+        <button class="exp-btn" onclick="exportWidget(3, false)"><b>📋 Salin Widget 3</b><span>Script Full Fitur</span></button>
+      </div>
+      <div class="chips" style="margin-top:10px">
+        <button class="chip" onclick="exportWidget(1, true)">⬇ Unduh Widget1.js</button>
+        <button class="chip" onclick="exportWidget(2, true)">⬇ Unduh Widget2.js</button>
+        <button class="chip" onclick="exportWidget(3, true)">⬇ Unduh Widget3.js</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const rp = n => Number(n) === 0 ? "Gratis" : "Rp " + Number(n).toLocaleString("id-ID");
+    let armadaIdx = 0, curTheme = "oled", curScale = 100, w1Board = null, fleetData = null, combData = null;
+
+    // Real maps inside Widget 2 & Widget 3 on the iPhone Home Screen mockup
+    const mapOpts = { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false };
+    const m2 = L.map("w2leaflet", mapOpts).setView([-6.248, 106.822], 11);
+    const m3 = L.map("w3leaflet", mapOpts).setView([-6.298, 106.815], 12);
+    const tileUrl = "https://mt{s}.google.com/vt/lyrs=m&hl=id&x={x}&y={y}&z={z}";
+    L.tileLayer(tileUrl, { subdomains: ["0","1","2","3"], maxZoom: 18 }).addTo(m2);
+    L.tileLayer(tileUrl, { subdomains: ["0","1","2","3"], maxZoom: 18 }).addTo(m3);
+    const l2 = L.layerGroup().addTo(m2);
+    const l3 = L.layerGroup().addTo(m3);
+
+    function setTheme(cls, btn) {
+      document.body.className = cls;
+      curTheme = cls.replace("th-", "");
+      document.querySelectorAll("#themeChips .chip").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+    }
+    function setWallpaper(cls, btn) {
+      $("screenEl").className = "screen " + cls;
+      document.querySelectorAll("#wpChips .chip").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+    }
+    function setFontScale(v) {
+      curScale = Number(v);
+      $("fontVal").textContent = v + "%";
+      const s = Number(v) / 100;
+      document.documentElement.style.setProperty("--w-f-sm", (11 * s).toFixed(1) + "px");
+      document.documentElement.style.setProperty("--w-f-md", (13 * s).toFixed(1) + "px");
+      document.documentElement.style.setProperty("--w-f-big", (15 * s).toFixed(1) + "px");
+    }
+    function setRadius(v) {
+      $("radVal").textContent = v + "px";
+      document.documentElement.style.setProperty("--w-rad", v + "px");
+    }
+    function preset(s, f, t) {
+      $("inStop").value = s; $("inFrom").value = f; $("inTo").value = t; armadaIdx = 0; refreshAll();
+    }
+
+    async function slideW1(step) {
+      const total = Math.max(1, (w1Board && w1Board.total_modes) || 4);
+      armadaIdx = (armadaIdx + step + total) % total;
+      await loadW1AndW3();
+    }
+
+    async function loadW1AndW3() {
+      const stop = $("inStop").value.trim() || "St. Tanjung Barat";
+      const from = $("inFrom").value.trim() || "St. Tanjung Barat";
+      const to = $("inTo").value.trim() || "MRT Fatmawati";
+      const prio = $("inPrio").value;
+
+      const [b, recRes, costRes] = await Promise.all([
+        fetch(`/api/widget/stop-schedule?stop=${encodeURIComponent(stop)}&idx=${armadaIdx}`).then(r => r.json()),
+        fetch(`/api/widget/recommend?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&priority=${prio}`).then(r => r.json()),
+        fetch("/api/costs").then(r => r.json())
+      ]);
+      w1Board = b;
+      const top = (recRes.recommendations || [])[0];
+      $("dockSpend").textContent = costRes.today_idr ? "Rp" + Math.round(costRes.today_idr / 1000) + "k" : "Rp0";
+
+      // Render Widget 1
+      $("w1card").innerHTML = `
+        <div class="w-head">
+          <span class="w-badge" style="background:${b.accent_hex}">${b.line_code}</span>
+          <div style="min-width:0;flex:1">
+            <div class="w-title">${b.stop_name}</div>
+            <div class="w-sub w-muted">${b.direction}</div>
+          </div>
+          <div class="w-nav">
+            <span class="w-muted" style="font-size:10px;font-weight:800">${b.mode_index + 1}/${b.total_modes}</span>
+            <button onclick="slideW1(-1)">&lsaquo;</button>
+            <button onclick="slideW1(1)">&rsaquo;</button>
+          </div>
+        </div>
+        <div class="w-etas">${(b.arrivals || []).slice(0, 3).map(a => `
+          <div class="w-pill ${a.eta_minutes <= 5 ? "soon" : ""}">
+            <b>${a.eta_minutes} mnt</b><span>${a.scheduled_time} WIB</span>
+          </div>`).join("")}</div>
+        <div class="w-foot w-muted"><span>${b.operator_name} · ${rp((b.arrivals[0] || {}).fare_idr || 0)}</span><span>${b.updated_at_wib}</span></div>`;
+
+      // Render Widget 3
+      $("w3top").innerHTML = `
+        <div class="w-head">
+          <span class="w-badge" style="background:${b.accent_hex}">${b.line_code}</span>
+          <div class="w-title" style="flex:1">${b.stop_name} · ${((b.arrivals[0] || {}).eta_minutes || 0)} mnt lagi (${((b.arrivals[0] || {}).scheduled_time || "")})</div>
+          <span style="font-size:10px;font-weight:800;color:#10b981">Hari ini ${rp(costRes.today_idr || 0)}</span>
+        </div>`;
+
+      l3.clearLayers();
+      if (top) {
+        const pts = [];
+        (top.legs || []).forEach(leg => {
+          const latlngs = (leg.polyline || []).map(p => [p.lat, p.lon]);
+          pts.push(...latlngs);
+          if (latlngs.length >= 2) {
+            L.polyline(latlngs, { color: "#fff", weight: 6, opacity: 0.9 }).addTo(l3);
+            L.polyline(latlngs, { color: leg.accent_hex, weight: 3.5 }).addTo(l3);
+          }
+        });
+        const v = top.monitored_vehicle;
+        if (v) {
+          $("w3veh").textContent = v.status_text;
+          L.circleMarker([v.current_coord.lat, v.current_coord.lon], { radius: 6, color: "#fff", weight: 2, fillColor: "#10b981", fillOpacity: 1 }).addTo(l3);
+        }
+        if (pts.length >= 2) m3.fitBounds(pts, { padding: [14, 14] });
+        $("w3rec").innerHTML = `
+          <div class="w-foot" style="margin-top:6px">
+            <b style="font-size:12px">${top.title}</b>
+            <span style="color:#38bdf8;font-weight:900">Skor ${top.overall_score}</span>
+          </div>
+          <div class="w-sub w-muted" style="margin-top:2px">⏱ ${top.total_duration_min} mnt · 💰 ${rp(top.total_fare_idr)} · 📍 ${top.total_distance_km} km</div>`;
+      }
+    }
+
+    async function loadW2() {
+      const f = await fetch("/api/widget/fleet?limit=28").then(r => r.json());
+      fleetData = f;
+      $("w2total").textContent = `${f.total_live} live`;
+      $("w2time").textContent = f.updated_at_wib;
+      $("w2modes").innerHTML = (f.by_operator || []).slice(0, 5).map(m => `
+        <div><small>${m.operator_short}</small><b style="color:${m.accent_hex}">${m.active_count}</b></div>`).join("");
+      l2.clearLayers();
+      (f.vehicles || []).forEach(v => {
+        L.circleMarker([v.current_coord.lat, v.current_coord.lon], {
+          radius: 4.5, color: "#fff", weight: 1.4, fillColor: v.accent_hex, fillOpacity: 1
+        }).bindTooltip(`${v.route_code} · ${v.next_stop_name}`).addTo(l2);
+      });
+    }
+
+    async function refreshAll() {
+      const now = new Date();
+      $("iosClock").textContent = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+      await Promise.all([loadW1AndW3(), loadW2()]);
+      m2.invalidateSize(); m3.invalidateSize();
+    }
+
+    async function exportWidget(which, download) {
+      const s = $("inStop").value.trim() || "St. Tanjung Barat";
+      const f = $("inFrom").value.trim() || "St. Tanjung Barat";
+      const t = $("inTo").value.trim() || "MRT Fatmawati";
+      const url = `/api/scriptable/${which}?stop=${encodeURIComponent(s)}&idx=${armadaIdx}&from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}&theme=${curTheme}&scale=${curScale}`;
+      const code = await fetch(url).then(r => r.text());
+      if (download) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+        a.download = `CommutePulse_Widget${which}.js`;
+        a.click();
+        $("toast").textContent = `✓ File CommutePulse_Widget${which}.js (tema: ${curTheme}, halte: ${s}, armada #${armadaIdx + 1}) berhasil diunduh — tinggal kirim ke Scriptable iPhone!`;
+      } else {
+        try { await navigator.clipboard.writeText(code); } catch (_) {}
+        $("toast").textContent = `✓ Kode lengkap Widget ${which} (tema: ${curTheme}, halte: ${s}, armada #${armadaIdx + 1}) disalin ke clipboard — langsung tempel di Scriptable iPhone!`;
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 15000);
+  </script>
+</body>
+</html>

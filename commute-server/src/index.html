@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CommutePulse" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>CommutePulse · Semua Transportasi Jakarta</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    if (typeof L === "undefined") {
+      document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css" />');
+      document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"><\/script>');
+    }
+    window.COMMUTE_GMAPS_KEY = "__GOOGLE_MAPS_API_KEY__";
+  </script>
+  <style>
+    :root {
+      --bg: #e9eef5; --sheet: #ffffff; --ink: #0f172a; --muted: #64748b;
+      --line: #e2e8f0; --soft: #f1f5f9; --brand: #2563eb; --brand-ink: #ffffff;
+      --good: #059669; --bad: #e11d48; --shadow: 0 10px 30px rgba(15,23,42,.14);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #050810; --sheet: #0d1424; --ink: #f1f5f9; --muted: #94a3b8;
+        --line: #1c2740; --soft: #141d33; --brand: #38bdf8; --brand-ink: #04101f;
+        --good: #34d399; --bad: #fb7185; --shadow: 0 10px 30px rgba(0,0,0,.5);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, sans-serif;
+      background: var(--bg); color: var(--ink); line-height: 1.35; font-size: 14px;
+    }
+    button { font-family: inherit; color: inherit; cursor: pointer; border: none; background: none; }
+    input { font-family: inherit; color: inherit; }
+
+    /* ---------- App layout: map + sheet ---------- */
+    .app { display: grid; grid-template-columns: minmax(0, 1fr) 440px; height: 100dvh; }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42dvh minmax(0, 1fr); }
+    }
+    .mapwrap { position: relative; min-width: 0; min-height: 0; }
+    #liveMap { position: absolute; inset: 0; background: #dbe4ef; }
+    .leaflet-container { font-family: inherit; }
+    #liveMap.dark .leaflet-tile-pane { filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%); }
+
+    /* map overlays */
+    .ov { position: absolute; z-index: 900; }
+    .pill {
+      background: var(--sheet); color: var(--ink); border-radius: 999px; box-shadow: var(--shadow);
+      padding: 7px 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px;
+    }
+    .ov-brand { top: 12px; left: 12px; }
+    .ov-brand .logo {
+      width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+      background: linear-gradient(135deg, #0ea5e9, #10b981); color: #fff; font-size: 11px; font-weight: 900;
+    }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.6); } 70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+    .ov-ctrl { top: 12px; right: 12px; display: flex; gap: 6px; justify-content: flex-end; }
+    .ov-ctrl .pill { padding: 7px 11px; font-size: 11.5px; white-space: nowrap; }
+    @media (max-width: 860px) {
+      .ov-brand .bn { display: none; }
+      .ov-ctrl .pill { padding: 6px 9px; font-size: 11px; }
+      .mapwrap .ov-units { right: 10px; bottom: 34px; }
+      .leaflet-control-zoom { display: none; }
+    }
+    .pill.on { background: var(--brand); color: var(--brand-ink); }
+    .ov-banner { top: 54px; left: 12px; right: 12px; display: none; }
+    .ov-banner.show { display: block; }
+    .ov-banner .pill { max-width: 100%; }
+    .ov-banner .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ov-banner .x { width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-weight: 900; line-height: 22px; text-align: center; flex: 0 0 auto; }
+    .ov-units { left: 10px; right: 58px; bottom: 12px; display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .ov-units::-webkit-scrollbar { display: none; }
+    .unit {
+      flex: 0 0 auto; background: var(--sheet); border-radius: 14px; padding: 7px 10px; box-shadow: var(--shadow);
+      border-left: 4px solid var(--brand); min-width: 118px;
+    }
+    .unit b { font-size: 12px; display: block; }
+    .unit span { font-size: 11px; color: var(--muted); display: block; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .unit em { font-style: normal; color: var(--good); font-weight: 800; }
+    .leaflet-control-zoom { border: none !important; box-shadow: var(--shadow) !important; }
+
+    .pin { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 900; display: grid; place-items: center; border: 2.5px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+    .veh { display: inline-flex; padding: 3px 8px; border-radius: 999px; color: #fff; font-size: 10.5px; font-weight: 800; white-space: nowrap; border: 2px solid #fff; box-shadow: 0 5px 14px rgba(0,0,0,.45); }
+    .veh.pulse { animation: float 1.8s ease-in-out infinite; }
+    @keyframes float { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+    .vdot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+
+    /* ---------- Sheet ---------- */
+    .sheet {
+      background: var(--sheet); min-width: 0; min-height: 0; display: flex; flex-direction: column;
+      box-shadow: -6px 0 30px rgba(15,23,42,.12); position: relative; z-index: 1000;
+    }
+    @media (max-width: 860px) { .sheet { border-radius: 22px 22px 0 0; margin-top: -18px; box-shadow: 0 -8px 30px rgba(15,23,42,.18); } }
+    .grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 8px auto 2px; display: none; }
+    @media (max-width: 860px) { .grab { display: block; } }
+    .tabs { display: flex; gap: 4px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); }
+    .tab {
+      flex: 1; padding: 8px 2px; border-radius: 12px; font-size: 11px; font-weight: 700; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .tab i { font-style: normal; font-size: 17px; }
+    .tab.active { background: var(--soft); color: var(--brand); }
+    .body { flex: 1; overflow-y: auto; padding: 14px 14px 28px; -webkit-overflow-scrolling: touch; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+    h2 { font-size: 17px; font-weight: 800; letter-spacing: -.2px; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .gap { height: 12px; }
+
+    /* inputs */
+    .box { background: var(--soft); border-radius: 16px; padding: 4px 12px; }
+    .row-in { display: flex; align-items: center; gap: 10px; position: relative; }
+    .row-in + .row-in { border-top: 1px solid var(--line); }
+    .row-in .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+    .row-in input { flex: 1; background: transparent; border: none; outline: none; font-size: 15px; font-weight: 600; padding: 13px 0; min-width: 0; }
+    .swap { width: 30px; height: 30px; border-radius: 50%; background: var(--sheet); font-size: 14px; font-weight: 800; color: var(--brand); box-shadow: 0 1px 4px rgba(0,0,0,.12); flex: 0 0 auto; }
+    .drop { position: absolute; left: -12px; right: -12px; top: 100%; background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); max-height: 260px; overflow-y: auto; z-index: 2000; display: none; }
+    .drop.open { display: block; }
+    .drop div { padding: 10px 14px; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .drop div:hover { background: var(--soft); }
+    .drop small { color: var(--muted); }
+    .search { width: 100%; background: var(--soft); border: none; outline: none; border-radius: 14px; padding: 12px 14px; font-size: 14px; font-weight: 600; }
+
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chips { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); padding-right: 24px; }
+    .chip { flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .chip.active { background: var(--brand); color: var(--brand-ink); }
+
+    .seg { display: flex; background: var(--soft); border-radius: 12px; padding: 3px; gap: 2px; margin-top: 12px; }
+    .seg button { flex: 1; padding: 7px 4px; border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    .seg button.active { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+
+    /* route cards */
+    .rec { border: 2px solid var(--line); border-radius: 18px; padding: 13px; margin-top: 10px; cursor: pointer; }
+    .rec.sel { border-color: var(--brand); }
+    .rec-top { display: flex; align-items: baseline; gap: 8px; }
+    .rec-time { font-size: 28px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+    .rec-time small { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0; }
+    .rec-price { margin-left: auto; font-weight: 800; font-size: 15px; }
+    .rec-price.free { color: var(--good); }
+    .tag { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: var(--soft); color: var(--brand); }
+    .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
+    .badge { color: #fff; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 8px; }
+    .arrow { color: var(--muted); font-weight: 800; }
+    .meta { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    .steps { margin-top: 12px; padding-left: 4px; }
+    .step { position: relative; padding: 0 0 12px 22px; border-left: 3px solid var(--line); margin-left: 5px; font-size: 12.5px; }
+    .step::before { content: ""; position: absolute; left: -8px; top: 1px; width: 13px; height: 13px; border-radius: 50%; background: var(--c, var(--brand)); border: 3px solid var(--sheet); }
+    .step:last-child { border-left-color: transparent; padding-bottom: 0; }
+    .step b { display: block; font-size: 13px; }
+    .step span { color: var(--muted); font-size: 11.5px; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; }
+    .btn { flex: 1; text-align: center; padding: 9px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 800; background: var(--soft); color: var(--ink); text-decoration: none; display: block; }
+    .btn.primary { background: var(--brand); color: var(--brand-ink); }
+    .btn.danger { color: var(--bad); }
+
+    /* armada list */
+    .list { margin-top: 10px; }
+    .item { display: flex; align-items: center; gap: 11px; padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .item:hover { background: var(--soft); }
+    .item.sel { background: var(--soft); border-radius: 12px; }
+    .item .badge { min-width: 52px; text-align: center; font-size: 13px; padding: 6px 8px; }
+    .item .name { font-weight: 700; font-size: 13.5px; }
+    .item .op { font-size: 11.5px; color: var(--muted); }
+    .item .go { margin-left: auto; color: var(--muted); font-size: 18px; }
+
+    /* schedule */
+    .next-big { display: flex; gap: 8px; margin-top: 12px; }
+    .next-big div { flex: 1; background: var(--soft); border-radius: 16px; padding: 12px 10px; text-align: center; }
+    .next-big b { font-size: 22px; font-weight: 800; display: block; letter-spacing: -.5px; }
+    .next-big div:first-child b { color: var(--good); }
+    .next-big span { font-size: 11.5px; color: var(--muted); }
+    .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin-top: 10px; max-height: 200px; overflow-y: auto; }
+    .times span { text-align: center; padding: 6px 0; background: var(--soft); border-radius: 9px; font-size: 12px; font-weight: 600; }
+    .times span.nx { background: var(--good); color: #fff; }
+    details { margin-top: 12px; background: var(--soft); border-radius: 14px; padding: 11px 13px; }
+    summary { font-weight: 800; font-size: 13px; cursor: pointer; }
+    .info-row { display: flex; gap: 10px; padding: 8px 0 0; font-size: 12.5px; }
+    .info-row b { flex: 0 0 96px; color: var(--muted); font-weight: 700; }
+
+    /* cost */
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .tile { background: var(--soft); border-radius: 16px; padding: 12px 10px; }
+    .tile small { color: var(--muted); font-size: 11px; display: block; }
+    .tile b { font-size: 15px; font-weight: 800; display: block; margin-top: 3px; }
+    .hist { display: flex; justify-content: space-between; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+    .hist small { color: var(--muted); display: block; }
+
+    /* widget preview (2026 iPhone 11 Pro OLED glass) */
+    .wg {
+      background: linear-gradient(155deg, #090f1e 0%, #0d172e 100%);
+      color: #fff; border-radius: 26px; padding: 14px; margin-top: 12px;
+      border: 1px solid rgba(255,255,255,0.11); box-shadow: var(--shadow);
+    }
+    .wg h4 { font-size: 10px; letter-spacing: .8px; text-transform: uppercase; color: #94a3b8; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; }
+    .wg .row { display: flex; align-items: center; gap: 8px; }
+    .wg .nav { display: flex; gap: 4px; margin-left: auto; }
+    .wg .nav button { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.09); color: #fff; font-weight: 800; font-size: 11px; }
+    .wg .nav button:hover { background: #38bdf8; color: #051122; }
+    .wg .eta { display: flex; gap: 7px; margin-top: 10px; }
+    .wg .eta div { flex: 1; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 9px; font-variant-numeric: tabular-nums; }
+    .wg .eta div.soon { background: rgba(16,185,129,.14); border-color: rgba(16,185,129,.42); }
+    .wg .eta div.soon b { color: #10b981; }
+    .wg .eta b { display: block; font-size: 17px; font-weight: 800; }
+    .wg .eta span { font-size: 10.5px; color: #94a3b8; }
+    .wg-map { height: 118px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); position: relative; background: #0b1324; margin-top: 6px; }
+    .wg-dock { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; text-align: center; }
+    .wg-dock div { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 6px 2px; }
+    .wg-dock small { display: block; font-size: 9.5px; color: #94a3b8; font-weight: 700; }
+    .wg-dock b { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .empty { color: var(--muted); font-size: 12.5px; padding: 14px 2px; }
+
+    /* desktop iPhone 11 Pro simulator frame (375x812 pt) */
+    @media (max-width: 860px) { #iphoneBtn { display: none; } }
+    body.iphone-sim {
+      background: radial-gradient(circle at 50% 20%, #16223b 0%, #050810 100%);
+      display: grid; place-items: center; padding: 12px;
+    }
+    body.iphone-sim .app {
+      width: 375px; height: min(812px, calc(100dvh - 24px));
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 38% minmax(0, 1fr);
+      border-radius: 44px; overflow: hidden;
+      border: 8px solid #1e293b;
+      box-shadow: 0 28px 80px rgba(0,0,0,.78), 0 0 0 1px rgba(255,255,255,.16);
+    }
+    body.iphone-sim .ov-brand .bn { display: none; }
+    body.iphone-sim .ov-ctrl .pill { padding: 6px 9px; font-size: 11px; }
+    body.iphone-sim #iphoneBtn { position: fixed; top: 18px; right: 22px; z-index: 9999; padding: 9px 15px; font-size: 12.5px; box-shadow: 0 10px 28px rgba(0,0,0,.45); }
+    body.iphone-sim .mapwrap .ov-units { right: 10px; bottom: 26px; }
+    body.iphone-sim .leaflet-control-zoom { display: none; }
+    body.iphone-sim .sheet { border-radius: 22px 22px 0 0; margin-top: -18px; box-shadow: 0 -8px 30px rgba(15,23,42,.22); }
+    body.iphone-sim .grab { display: block; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- ================= MAP (hero) ================= -->
+    <section class="mapwrap">
+      <div id="liveMap"></div>
+
+      <div class="ov ov-brand"><span class="pill"><span class="logo">CP</span><span class="bn">CommutePulse</span> <span class="live-dot"></span><span id="liveBadge" style="font-weight:600;color:var(--muted)">memuat…</span></span></div>
+
+      <div class="ov ov-ctrl">
+        <a class="pill on" href="/widgets" style="text-decoration:none">🏠 Preview 3 Widget HP</a>
+        <button class="pill" id="iphoneBtn" onclick="toggleIphone()">📱 Preview App HP</button>
+        <button class="pill" id="styleBtn" onclick="cycleStyle()">🗺 Peta</button>
+        <button class="pill" id="fleetBtn" onclick="toggleFleet()">Semua armada</button>
+      </div>
+
+      <div class="ov ov-banner" id="banner"><span class="pill"><span class="txt" id="bannerTxt"></span><button class="x" onclick="clearAll()" title="Bersihkan peta">✕</button></span></div>
+      <div class="ov ov-units" id="unitStrip"></div>
+    </section>
+
+    <!-- ================= SHEET (tabs) ================= -->
+    <aside class="sheet">
+      <div class="grab"></div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="route" onclick="openTab('route')"><i>🧭</i>Rute</button>
+        <button class="tab" data-tab="armada" onclick="openTab('armada')"><i>🚌</i>Armada</button>
+        <button class="tab" data-tab="jadwal" onclick="openTab('jadwal')"><i>🕒</i>Jadwal</button>
+        <button class="tab" data-tab="biaya" onclick="openTab('biaya')"><i>💰</i>Biaya</button>
+        <button class="tab" data-tab="widget" onclick="openTab('widget')"><i>📱</i>Widget</button>
+      </nav>
+
+      <div class="body">
+        <!-- ===== TAB 1: RUTE ===== -->
+        <div class="pane active" id="pane-route">
+          <h2>Mau ke mana?</h2>
+          <div class="sub">Ketik asal &amp; tujuan. Pilih rute, armadanya langsung muncul di peta.</div>
+          <div class="gap"></div>
+          <div class="box">
+            <div class="row-in">
+              <span class="dot" style="background:#10b981"></span>
+              <input id="fromInput" value="St. Tanjung Barat" placeholder="Dari (stasiun / halte)" autocomplete="off" oninput="onType('from')" onfocus="onType('from')" />
+              <button class="swap" onclick="swapInputs()" title="Tukar">⇅</button>
+              <div class="drop" id="fromDrop"></div>
+            </div>
+            <div class="row-in">
+              <span class="dot" style="background:#ef4444"></span>
+              <input id="toInput" value="MRT Fatmawati Indomaret" placeholder="Ke (tujuan)" autocomplete="off" oninput="onType('to')" onfocus="onType('to')" />
+              <div class="drop" id="toDrop"></div>
+            </div>
+          </div>
+          <div class="chips">
+            <button class="chip" onclick="quick('St. Tanjung Barat','MRT Fatmawati Indomaret')">Tj. Barat → Fatmawati</button>
+            <button class="chip" onclick="quick('Bojonggede','MRT Cipete Raya')">Bojong Gede → Cipete</button>
+            <button class="chip" onclick="quick('Bekasi','Bundaran HI')">Bekasi → Bundaran HI</button>
+            <button class="chip" onclick="quick('Serpong','Blok M BCA')">Serpong → Blok M</button>
+            <button class="chip" onclick="quick('Bogor','Jakarta Kota')">Bogor → Kota</button>
+          </div>
+          <div class="seg" id="prio">
+            <button class="active" onclick="setPrio('balanced', this)">Terbaik</button>
+            <button onclick="setPrio('fastest', this)">Tercepat</button>
+            <button onclick="setPrio('cheapest', this)">Termurah</button>
+            <button onclick="setPrio('shortest', this)">Terdekat</button>
+          </div>
+          <div id="recs"></div>
+        </div>
+
+        <!-- ===== TAB 2: ARMADA ===== -->
+        <div class="pane" id="pane-armada">
+          <h2>Pantau armada</h2>
+          <div class="sub">Pilih satu rute transportasi. Peta hanya menampilkan jalurnya dan semua unit yang sedang jalan.</div>
+          <div class="gap"></div>
+          <input class="search" id="armadaSearch" placeholder="Cari: D21, JAK95, Bogor, MRT, 6H…" oninput="renderArmadaList()" />
+          <div class="chips" id="opChips"></div>
+          <div class="list" id="armadaList"></div>
+        </div>
+
+        <!-- ===== TAB 3: JADWAL ===== -->
+        <div class="pane" id="pane-jadwal">
+          <h2>Jadwal di halte</h2>
+          <div class="sub">Ketik halte atau stasiun, pilih armadanya, lihat semua jam.</div>
+          <div class="gap"></div>
+          <div class="box">
+            <div class="row-in">
+              <span class="dot" style="background:var(--brand)"></span>
+              <input id="stopInput" value="St. Tanjung Barat" placeholder="Nama halte / stasiun" autocomplete="off" oninput="onType('stop')" onfocus="onType('stop')" />
+              <div class="drop" id="stopDrop"></div>
+            </div>
+          </div>
+          <div class="chips">
+            <button class="chip" onclick="pickStop('St. Tanjung Barat')">Tj. Barat</button>
+            <button class="chip" onclick="pickStop('MRT Fatmawati Indomaret')">Fatmawati</button>
+            <button class="chip" onclick="pickStop('St. Bojong Gede')">Bojong Gede</button>
+            <button class="chip" onclick="pickStop('MRT Cipete Raya')">Cipete</button>
+            <button class="chip" onclick="pickStop('MRT Dukuh Atas BNI')">Dukuh Atas</button>
+            <button class="chip" onclick="pickStop('St. Manggarai')">Manggarai</button>
+          </div>
+          <div class="sub" id="stopHint" style="margin-top:10px"></div>
+          <div class="chips" id="stopArmada"></div>
+          <div id="schedule"></div>
+        </div>
+
+        <!-- ===== TAB 4: BIAYA ===== -->
+        <div class="pane" id="pane-biaya">
+          <h2>Biaya transportasi</h2>
+          <div class="sub">Tekan “Catat” di rute pilihan untuk menyimpan ongkos perjalanan.</div>
+          <div class="tiles">
+            <div class="tile"><small>Hari ini</small><b id="cToday">Rp 0</b></div>
+            <div class="tile"><small>7 hari</small><b id="cWeek">Rp 0</b></div>
+            <div class="tile"><small>Bulan ini</small><b id="cMonth">Rp 0</b></div>
+          </div>
+          <div class="gap"></div>
+          <div id="costHistory"></div>
+        </div>
+
+        <!-- ===== TAB 5: WIDGET ===== -->
+        <div class="pane" id="pane-widget">
+          <h2>Widget iPhone 11 Pro</h2>
+          <div class="sub">Desain 2026 untuk layar OLED iPhone 11 Pro. Gunakan &lsaquo; / &rsaquo; untuk geser armada di halte pilihan.</div>
+          <div class="wg">
+            <h4><span>1 · Jadwal Halte Terpilih</span><span id="w1cnt">LIVE</span></h4>
+            <div id="w1"></div>
+          </div>
+          <div class="wg">
+            <h4><span>2 · Seluruh Armada Realtime</span><span id="w2live" style="color:#10b981">LIVE</span></h4>
+            <div id="w2"></div>
+          </div>
+          <div class="wg">
+            <h4><span>3 · Full Fitur</span><span id="w3spend" style="color:#10b981"></span></h4>
+            <div id="w3"></div>
+          </div>
+          <details style="margin-top:12px">
+            <summary>Cara pasang di iPhone 11 Pro (berdiri sendiri tanpa laptop)</summary>
+            <div class="sub" style="margin-top:8px;line-height:1.5">
+              <b>Opsi 1 (Langsung di HP tanpa laptop):</b> Install aplikasi gratis <b>Scriptable</b> di iPhone, salin 3 file di <code>scriptable/</code>. Otomatis langsung membaca <code>api.commute.shiorilabs.id</code> dari HP Anda.<br/>
+              <b>Opsi 2 (Native App .ipa + 3 WidgetKit):</b> Push folder <code>CommutePulse</code> ke GitHub &rarr; jalankan workflow <i>Build CommutePulse iOS (.ipa)</i>, lalu pasang via AltStore/SideStore. Mesin Rust (7.978 halte &amp; 422 jalur) tertanam di HP + otomatis sinkron Live API.
+            </div>
+          </details>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const rp = n => Number(n) === 0 ? "Gratis" : "Rp " + Number(n).toLocaleString("id-ID");
+    const rpS = n => "Rp " + Number(n || 0).toLocaleString("id-ID");
+    const nice = b => ({ "Rekomendasi Utama": "Terbaik", "Tercepat": "Tercepat", "Termurah": "Termurah" }[b] || "Alternatif");
+    const vlabel = v => v.route_code.toUpperCase().startsWith(v.operator_short) ? v.route_code : `${v.operator_short} ${v.route_code}`;
+
+    /* ---------- state ---------- */
+    let stations = [], armadaAll = [], armadaShown = [];
+    let recs = [], selRec = -1, priority = "balanced";
+    let activeArmada = null, opFilter = "ALL", showFleet = false;
+    let stopInfo = null, schedule = null, combined = null, fleetWg = null, wgArmadaIdx = 0;
+    const dropData = { from: [], to: [], stop: [] };
+
+    /* ---------- map ---------- */
+    const map = L.map("liveMap", { zoomControl: false }).setView([-6.295, 106.815], 13);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    const tiles = {
+      gmaps: L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&hl=id&x={x}&y={y}&z={z}", { subdomains: ["0","1","2","3"], maxZoom: 20, attribution: "&copy; Google Maps" }),
+      dark: L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: "&copy; OSM &copy; CARTO" }),
+      sat: L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&hl=id&x={x}&y={y}&z={z}", { subdomains: ["0","1","2","3"], maxZoom: 20, attribution: "&copy; Google Maps" }),
+      osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" })
+    };
+    let base = tiles.gmaps.addTo(map), tileErr = 0;
+    tiles.gmaps.on("tileerror", () => { if (++tileErr === 4 && base === tiles.gmaps) { map.removeLayer(base); base = tiles.osm.addTo(map); } });
+    const STYLES = [["gmaps", "🗺 Peta"], ["dark", "🌙 Gelap"], ["sat", "🛰 Satelit"]];
+    let styleIdx = 0, iphoneSim = false;
+    function toggleIphone() {
+      iphoneSim = !iphoneSim;
+      document.body.classList.toggle("iphone-sim", iphoneSim);
+      $("iphoneBtn").classList.toggle("on", iphoneSim);
+      $("iphoneBtn").textContent = iphoneSim ? "💻 Desktop" : "📱 Preview HP";
+      setTimeout(() => map.invalidateSize(), 220);
+    }
+    function cycleStyle() {
+      styleIdx = (styleIdx + 1) % STYLES.length;
+      const [k, label] = STYLES[styleIdx];
+      $("styleBtn").textContent = label;
+      $("liveMap").classList.toggle("dark", k === "dark");
+      map.removeLayer(base); base = (k === "dark" ? tiles.gmaps : tiles[k]).addTo(map);
+    }
+    function toggleFleet() {
+      showFleet = !showFleet;
+      $("fleetBtn").classList.toggle("on", showFleet);
+      $("fleetBtn").textContent = showFleet ? "Semua armada ✓" : "Semua armada";
+      refreshFleet();
+    }
+    const routeLayer = L.layerGroup().addTo(map);
+    const unitLayer = L.layerGroup().addTo(map);
+    const fleetLayer = L.layerGroup().addTo(map);
+
+    function setBanner(t) {
+      $("bannerTxt").textContent = t || "";
+      $("banner").classList.toggle("show", Boolean(t));
+    }
+    function setUnits(list) {
+      $("unitStrip").innerHTML = (list || []).map((v, i) => `
+        <div class="unit" style="border-left-color:${v.accent_hex}" onclick="flyUnit(${v.current_coord.lat},${v.current_coord.lon})">
+          <b>${vlabel(v)} <em>· ${v.eta_next_stop_min} mnt</em></b>
+          <span>${v.next_stop_name.replace(/^(JakLingko|Halte|MRT|St\.)\s*/i, "").replace(/\s*\(.*$/, "")}</span>
+        </div>`).join("");
+    }
+    function flyUnit(lat, lon) { map.flyTo([lat, lon], 15, { duration: 0.8 }); }
+    function drawUnits(list) {
+      unitLayer.clearLayers();
+      (list || []).forEach(v => {
+        const icon = L.divIcon({ className: "", html: `<div class="veh pulse" style="background:${v.accent_hex}">${vlabel(v)}</div>`, iconSize: [70, 22], iconAnchor: [35, 11] });
+        L.marker([v.current_coord.lat, v.current_coord.lon], { icon, zIndexOffset: 1000 })
+          .bindPopup(`<b>${v.line_name}</b><br>${v.status_text}<br>~${v.speed_kmh} km/jam`).addTo(unitLayer);
+      });
+      setUnits(list);
+    }
+    function clearAll() {
+      activeArmada = null; selRec = -1;
+      routeLayer.clearLayers(); unitLayer.clearLayers();
+      setBanner(""); setUnits([]);
+      renderRecs(); renderArmadaList(); refreshFleet();
+    }
+
+    /* ---------- tabs ---------- */
+    function openTab(t) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+      document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + t));
+      document.querySelector(".body").scrollTop = 0;
+    }
+
+    /* ---------- loading data ---------- */
+    async function loadStatic() {
+      const [s, a] = await Promise.all([fetch("/api/stations").then(r => r.json()), fetch("/api/armada").then(r => r.json())]);
+      stations = s.stations || [];
+      armadaAll = a.armada || [];
+      renderOpChips(); renderArmadaList();
+    }
+
+    /* ---------- search dropdowns (instant local + live 7978-stop server search) ---------- */
+    let searchTimers = {};
+    function renderDrop(which, list) {
+      dropData[which] = list;
+      const d = $(which + "Drop");
+      if (!list.length) { d.classList.remove("open"); return; }
+      d.innerHTML = list.map((s, i) => `<div onmousedown="pickDrop('${which}',${i})"><span><b>${s.name}</b> <small>${(s.lines || []).slice(0, 3).join(", ")}</small></span><span class="badge" style="background:${s.accent_hex}">${s.operator_short}</span></div>`).join("");
+      d.classList.add("open");
+    }
+    function onType(which) {
+      const raw = $(which + "Input").value.trim();
+      const q = raw.toLowerCase().replace("bojong gede", "bojonggede").replace("tj.", "tanjung");
+      const local = stations.filter(s => !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)).slice(0, 9);
+      renderDrop(which, local);
+      clearTimeout(searchTimers[which]);
+      if (raw.length >= 2) {
+        searchTimers[which] = setTimeout(async () => {
+          const res = await fetch(`/api/stations?q=${encodeURIComponent(raw)}`).then(r => r.json()).catch(() => null);
+          if (res && res.stations && $(which + "Input").value.trim() === raw) {
+            renderDrop(which, res.stations.slice(0, 10));
+          }
+        }, 90);
+      }
+    }
+    function pickDrop(which, i) {
+      const s = dropData[which][i]; if (!s) return;
+      $(which + "Input").value = s.name;
+      $(which + "Drop").classList.remove("open");
+      if (which === "stop") lookupStop(); else runRoute();
+    }
+    document.addEventListener("click", e => { if (!e.target.closest(".row-in")) document.querySelectorAll(".drop").forEach(d => d.classList.remove("open")); });
+    function swapInputs() { const a = $("fromInput"), b = $("toInput"); [a.value, b.value] = [b.value, a.value]; runRoute(); }
+    function quick(f, t) { $("fromInput").value = f; $("toInput").value = t; runRoute(); }
+    function setPrio(p, btn) { priority = p; document.querySelectorAll("#prio button").forEach(b => b.classList.remove("active")); btn.classList.add("active"); runRoute(); }
+
+    /* ---------- ROUTE ---------- */
+    async function runRoute() {
+      const from = $("fromInput").value.trim() || "St. Tanjung Barat";
+      const to = $("toInput").value.trim() || "MRT Fatmawati Indomaret";
+      const q = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+      activeArmada = null; renderArmadaList();
+      $("recs").innerHTML = `<div class="empty">Mencari rute terbaik…</div>`;
+      const [r, c] = await Promise.all([
+        fetch(`/api/widget/recommend?${q}&priority=${priority}`).then(x => x.json()),
+        fetch(`/api/widget/combined?mode=0&${q}`).then(x => x.json())
+      ]);
+      recs = r.recommendations || [];
+      combined = c;
+      selRec = recs.length ? 0 : -1;
+      renderRecs(); drawRoute(true); renderWidgets();
+    }
+    function selectRec(i) {
+      activeArmada = null; renderArmadaList();
+      if (selRec === i) { clearAll(); return; }   // tap again = close route
+      selRec = i; renderRecs(); drawRoute(true);
+    }
+    function renderRecs() {
+      if (!recs.length) { $("recs").innerHTML = `<div class="empty">Belum ada rute. Ketik asal &amp; tujuan di atas.</div>`; return; }
+      const from = $("fromInput").value.trim(), to = $("toInput").value.trim();
+      $("recs").innerHTML = recs.map((r, i) => `
+        <div class="rec ${i === selRec ? "sel" : ""}" onclick="selectRec(${i})">
+          <div class="rec-top">
+            <div class="rec-time">${r.total_duration_min}<small> mnt</small></div>
+            <span class="tag">${nice(r.badge)}</span>
+            <div class="rec-price ${r.total_fare_idr === 0 ? "free" : ""}">${rp(r.total_fare_idr)}</div>
+          </div>
+          <div class="chain">${r.legs.map(l => `<span class="badge" style="background:${l.accent_hex}">${l.line_code}</span>`).join('<span class="arrow">›</span>')}</div>
+          <div class="meta"><span>${r.depart_time_wib} → ${r.arrive_time_wib}</span><span>${r.total_distance_km} km</span><span>${r.transfers === 0 ? "Tanpa transit" : r.transfers + "x transit"}</span><span>🟢 ${(r.live_vehicles || []).length} armada live</span></div>
+          ${i === selRec ? `
+            <div class="steps">${(r.steps || []).map(s => `
+              <div class="step" style="--c:${s.accent_hex}"><b>${s.depart_time} · ${s.title}</b>${s.duration_min ? `<span>${s.duration_min} mnt${s.fare_idr ? " · " + rp(s.fare_idr) : ""}</span>` : ""}</div>`).join("")}</div>
+            <div class="actions">
+              <a class="btn" target="_blank" onclick="event.stopPropagation()" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}&travelmode=transit">Google Maps ↗</a>
+              <button class="btn primary" onclick="event.stopPropagation(); saveTrip(${i})">+ Catat biaya</button>
+            </div>` : ""}
+        </div>`).join("");
+    }
+    function drawRoute(fit) {
+      routeLayer.clearLayers(); unitLayer.clearLayers();
+      const r = recs[selRec];
+      if (!r) { setBanner(""); setUnits([]); return; }
+      const all = []; let prev = null;
+      r.legs.forEach((leg, idx) => {
+        const ll = leg.polyline.map(p => [p.lat, p.lon]);
+        if (ll.length < 2) return;
+        all.push(...ll);
+        if (prev) L.polyline([prev, ll[0]], { color: "#64748b", weight: 4, dashArray: "6,8" }).addTo(routeLayer);
+        L.polyline(ll, { color: "#fff", weight: 9.5, opacity: .92, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+        L.polyline(ll, { color: leg.accent_hex, weight: 5.5, opacity: .98, lineCap: "round", lineJoin: "round" })
+          .bindPopup(`<b>${leg.line_name}</b><br>${leg.from_stop} → ${leg.to_stop}<br>${leg.duration_min} mnt · ${rp(leg.fare_idr)}`).addTo(routeLayer);
+        const mk = (pt, txt, color) => L.marker(pt, { icon: L.divIcon({ className: "", html: `<div class="pin" style="background:${color}">${txt}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) });
+        if (idx === 0) mk(ll[0], "A", "#10b981").bindTooltip(leg.from_stop).addTo(routeLayer);
+        else L.circleMarker(ll[0], { radius: 6, color: leg.accent_hex, weight: 3, fillColor: "#fff", fillOpacity: 1 }).bindTooltip("Transit: " + leg.from_stop).addTo(routeLayer);
+        if (idx === r.legs.length - 1) mk(ll[ll.length - 1], "B", "#ef4444").bindTooltip(leg.to_stop).addTo(routeLayer);
+        prev = ll[ll.length - 1];
+      });
+      const vs = (r.live_vehicles && r.live_vehicles.length) ? r.live_vehicles : [r.monitored_vehicle];
+      drawUnits(vs);
+      setBanner(`Rute ${r.title} · ${vs.length} armada live`);
+      if (fit && all.length > 1) map.fitBounds(all, { padding: [50, 50] });
+    }
+    async function refreshRoutePositions() {
+      const from = $("fromInput").value.trim(), to = $("toInput").value.trim();
+      const d = await fetch(`/api/widget/recommend?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&priority=${priority}`).then(r => r.json());
+      if (d.recommendations && recs[selRec] && d.recommendations[selRec]) {
+        recs[selRec].live_vehicles = d.recommendations[selRec].live_vehicles;
+        const vs = recs[selRec].live_vehicles; drawUnits(vs);
+        setBanner(`Rute ${recs[selRec].title} · ${vs.length} armada live`);
+      }
+    }
+
+    /* ---------- ARMADA ---------- */
+    const OPS = [["ALL", "Semua"], ["KRL", "KRL"], ["MRT", "MRT"], ["TJ", "TransJakarta"], ["JAK", "JakLingko"], ["LRT", "LRT Jabodebek"], ["LRTJ", "LRT Jakarta"]];
+    function renderOpChips() {
+      $("opChips").innerHTML = OPS.map(([k, n]) => `<button class="chip ${opFilter === k ? "active" : ""}" onclick="setOp('${k}')">${n}</button>`).join("");
+    }
+    function setOp(k) { opFilter = k; renderOpChips(); renderArmadaList(); refreshFleet(); }
+    function renderArmadaList() {
+      const q = ($("armadaSearch").value || "").trim().toLowerCase();
+      const qClean = q.replace(/\./g, "");
+      armadaShown = armadaAll.filter(a => (opFilter === "ALL" || a.operator_short === opFilter || a.operator_code === opFilter) &&
+        (!q || a.line_code.toLowerCase().includes(q) || a.line_code.toLowerCase().replace(/\./g, "").includes(qClean) || a.line_name.toLowerCase().includes(q) || a.operator_name.toLowerCase().includes(q))).slice(0, 260);
+      $("armadaList").innerHTML = armadaShown.map((a, i) => {
+        const on = activeArmada && activeArmada.operator_code === a.operator_code && activeArmada.line_code === a.line_code;
+        return `<div class="item ${on ? "sel" : ""}" onclick="pickArmada(${i})">
+          <span class="badge" style="background:${a.accent_hex}">${a.line_code}</span>
+          <div><div class="name">${a.line_name}</div><div class="op">${a.operator_name}</div></div>
+          <span class="go">${on ? "●" : "›"}</span></div>`;
+      }).join("") || `<div class="empty">Tidak ada armada yang cocok.</div>`;
+    }
+    function pickArmada(i) { const a = armadaShown[i]; if (a) selectArmada(a.operator_code, a.line_code); }
+    async function selectArmada(op, line) {
+      activeArmada = { operator_code: op, line_code: line };
+      selRec = -1; renderRecs(); renderArmadaList();
+      fleetLayer.clearLayers();
+      await refreshArmada(true);
+    }
+    async function refreshArmada(fit) {
+      if (!activeArmada) return;
+      const d = await fetch(`/api/monitor/${encodeURIComponent(activeArmada.operator_code)}/${encodeURIComponent(activeArmada.line_code)}`).then(r => r.json());
+      routeLayer.clearLayers();
+      const pts = (d.polyline || []).map(p => [p.lat, p.lon]);
+      if (pts.length > 1) {
+        L.polyline(pts, { color: "#fff", weight: 9, opacity: .92, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+        L.polyline(pts, { color: d.accent_hex, weight: 5, opacity: .98, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+        if (fit) map.fitBounds(pts, { padding: [50, 50] });
+      }
+      (d.stations || []).forEach(s => L.circleMarker([s.coord.lat, s.coord.lon], { radius: 5.5, color: "#fff", weight: 2, fillColor: d.accent_hex, fillOpacity: 1 })
+        .bindTooltip(s.name).on("click", () => { $("stopInput").value = s.name; openTab("jadwal"); lookupStop(); }).addTo(routeLayer));
+      drawUnits(d.vehicles || []);
+      setBanner(`${d.line_name} · ${(d.vehicles || []).length} armada live`);
+    }
+    async function refreshFleet() {
+      const url = opFilter === "ALL" ? "/api/vehicles" : `/api/vehicles?operator=${opFilter}`;
+      const d = await fetch(url).then(r => r.json());
+      $("liveBadge").textContent = `${d.count} armada · ${d.updated_at_wib.replace(" WIB", "")}`;
+      fleetLayer.clearLayers();
+      if (!showFleet || activeArmada) return;
+      (d.vehicles || []).forEach(v => {
+        const icon = L.divIcon({ className: "", html: `<div class="vdot" style="background:${v.accent_hex}"></div>`, iconSize: [12, 12], iconAnchor: [6, 6] });
+        L.marker([v.current_coord.lat, v.current_coord.lon], { icon }).bindTooltip(vlabel(v)).bindPopup(`<b>${v.line_name}</b><br>${v.status_text}`).addTo(fleetLayer);
+      });
+    }
+
+    /* ---------- JADWAL ---------- */
+    function pickStop(name) { $("stopInput").value = name; $("stopDrop").classList.remove("open"); lookupStop(); }
+    async function lookupStop() {
+      const q = $("stopInput").value.trim() || "Tanjung Barat";
+      stopInfo = await fetch(`/api/stop-armada?q=${encodeURIComponent(q)}`).then(r => r.json());
+      $("stopHint").textContent = `${stopInfo.stop_name} · ${stopInfo.count} armada lewat sini. Pilih salah satu:`;
+      wgArmadaIdx = 0;
+      renderStopArmada();
+      if (stopInfo.armada && stopInfo.armada.length) await pickStopArmada(0); else { schedule = null; $("schedule").innerHTML = `<div class="empty">Belum ada armada terdata di lokasi ini.</div>`; renderWidgets(); }
+    }
+    function renderStopArmada() {
+      if (!stopInfo) return;
+      $("stopArmada").innerHTML = (stopInfo.armada || []).map((a, i) => {
+        const on = schedule && schedule.line_code.toUpperCase() === a.line_code.toUpperCase();
+        const lbl = a.line_code.toUpperCase().startsWith(a.operator_short) ? a.line_code : `${a.operator_short} ${a.line_code}`;
+        return `<button class="chip ${on ? "active" : ""}" onclick="pickStopArmada(${i})">${lbl}</button>`;
+      }).join("");
+    }
+    async function pickStopArmada(i) {
+      const a = stopInfo.armada[i]; if (!a) return;
+      wgArmadaIdx = i;
+      const u = `/api/armada-schedule?operator=${encodeURIComponent(a.operator_code)}&line=${encodeURIComponent(a.line_code)}&stop=${encodeURIComponent(a.stop_name)}&code=${encodeURIComponent(a.station_code)}`;
+      const res = await fetch(u).then(r => r.json());
+      schedule = res.board;
+      schedule.mode_index = i;
+      schedule.total_modes = stopInfo.armada.length;
+      schedule._op = a.operator_code; schedule._src = res.source;
+      renderStopArmada(); renderSchedule(); renderWidgets();
+      inspect(a.operator_code, a.station_code);
+    }
+    function closeSchedule() { schedule = null; renderStopArmada(); $("schedule").innerHTML = `<div class="empty">Jadwal ditutup. Pilih armada lain di atas.</div>`; renderWidgets(); }
+    function renderSchedule() {
+      const b = schedule; if (!b) return;
+      const nowStr = b.updated_at_wib.slice(0, 5);
+      const nextSet = new Set(b.arrivals.map(a => a.scheduled_time));
+      $("schedule").innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;margin-top:14px">
+          <span class="badge" style="background:${b.accent_hex};font-size:14px">${b.line_code}</span>
+          <div style="min-width:0"><b style="font-size:14px">${b.stop_name}</b><div class="sub">${b.operator_name}</div></div>
+        </div>
+        <div class="next-big">${b.arrivals.slice(0, 3).map(a => `<div><b>${a.eta_minutes} mnt</b><span>${a.scheduled_time} WIB</span></div>`).join("")}</div>
+        <div class="meta" style="margin-top:10px"><span>Tarif ${rp(b.arrivals[0]?.fare_idr ?? 0)}</span><span>Tiap ${b.arrivals[0]?.headway_minutes ?? "-"} mnt</span><span>${b.arrivals[0]?.crowd_level ?? ""}</span></div>
+        <details><summary>Semua jam hari ini (05:00 – 23:00)</summary>
+          <div class="times">${(b.full_day_times || []).map(t => `<span class="${nextSet.has(t) && t >= nowStr ? "nx" : ""}">${t}</span>`).join("")}</div>
+        </details>
+        <details id="infoBox"><summary>Info stasiun (kepadatan · pintu keluar · transfer)</summary><div id="infoBody" class="sub" style="margin-top:8px">Memuat…</div></details>
+        <div class="actions">
+          <button class="btn primary" onclick="selectArmada('${b._op}','${b.line_code.replace(/'/g, "\\'")}'); window.scrollTo(0,0)">Lihat di peta</button>
+          <button class="btn danger" onclick="closeSchedule()">✕ Ganti armada</button>
+        </div>`;
+    }
+    async function inspect(op, code) {
+      const d = await fetch(`/api/station-live/${op}/${code}`).then(r => r.json());
+      const un = v => (v && !(v.status && v.status >= 400)) ? (v.data !== undefined ? v.data : v) : null;
+      const list = (raw, pick) => {
+        let v = un(raw); if (!v) return "";
+        if (!Array.isArray(v)) v = v.exits || v.transfers || v.items || v.rows || v.lines || [];
+        return v.slice(0, 4).map(pick).filter(Boolean).join(" · ");
+      };
+      const dens = (() => { const v = un(d.density); if (!v) return ""; const a = Array.isArray(v) ? v : (v.items || v.rows || []); const x = a[0] || v; return x.level || x.status || x.density || x.label || ""; })();
+      const exits = list(d.exits, x => typeof x === "string" ? x : (x.name || x.label || x.code));
+      const trans = list(d.transfers, x => typeof x === "string" ? x : (x.stationName || x.name || x.line || x.lineCode));
+      const el = $("infoBody"); if (!el) return;
+      el.innerHTML = `
+        <div class="info-row"><b>Kepadatan</b><span>${dens || "Normal / lancar"}</span></div>
+        <div class="info-row"><b>Pintu keluar</b><span>${exits || "Pintu utama"}</span></div>
+        <div class="info-row"><b>Transfer</b><span>${trans || "Terhubung feeder TJ &amp; JakLingko"}</span></div>`;
+    }
+
+    /* ---------- BIAYA ---------- */
+    async function refreshCosts() {
+      const c = await fetch("/api/costs").then(r => r.json());
+      $("cToday").textContent = rpS(c.today_idr); $("cWeek").textContent = rpS(c.this_week_idr); $("cMonth").textContent = rpS(c.this_month_idr);
+      $("costHistory").innerHTML = (c.recent_entries || []).length
+        ? c.recent_entries.slice(0, 12).map(e => `<div class="hist"><div><b>${e.from_name} → ${e.to_name}</b><small>${e.route_summary} · ${e.timestamp_wib}</small></div><b style="color:var(--good)">${rp(e.fare_idr)}</b></div>`).join("")
+        : `<div class="empty">Belum ada catatan perjalanan.</div>`;
+      if (combined) combined.today_spend_idr = c.today_idr;
+      renderWidgets();
+    }
+    async function saveTrip(i) {
+      const r = recs[i]; if (!r) return;
+      await fetch("/api/costs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        from_name: $("fromInput").value.trim(), to_name: $("toInput").value.trim(), operators: [r.legs[0].operator],
+        route_summary: r.title, fare_idr: r.total_fare_idr, duration_min: r.total_duration_min, distance_km: r.total_distance_km }) });
+      refreshCosts();
+    }
+
+    /* ---------- WIDGET PREVIEW (2026 iPhone 11 Pro) ---------- */
+    async function slideWidgetStop(step) {
+      if (stopInfo && stopInfo.armada && stopInfo.armada.length > 0) {
+        const total = stopInfo.armada.length;
+        wgArmadaIdx = (wgArmadaIdx + step + total) % total;
+        await pickStopArmada(wgArmadaIdx);
+        return;
+      }
+      const stopName = $("stopInput").value.trim() || "St. Tanjung Barat";
+      const total = Math.max(1, (schedule && schedule.total_modes) || 4);
+      wgArmadaIdx = (wgArmadaIdx + step + total) % total;
+      schedule = await fetch(`/api/widget/stop-schedule?stop=${encodeURIComponent(stopName)}&idx=${wgArmadaIdx}`).then(r => r.json());
+      renderWidgets();
+    }
+    function miniSvgRoute(rec) {
+      const pts = (rec && rec.legs || []).flatMap(l => l.polyline || []);
+      if (pts.length < 2) return "";
+      const lats = pts.map(p => p.lat), lons = pts.map(p => p.lon);
+      const minLa = Math.min(...lats), maxLa = Math.max(...lats), minLo = Math.min(...lons), maxLo = Math.max(...lons);
+      const pLa = Math.max(0.004, (maxLa - minLa) * 0.25), pLo = Math.max(0.004, (maxLo - minLo) * 0.25);
+      const proj = p => [(((p.lon - (minLo - pLo)) / ((maxLo + pLo) - (minLo - pLo))) * 320).toFixed(1), ((1 - (p.lat - (minLa - pLa)) / ((maxLa + pLa) - (minLa - pLa))) * 110).toFixed(1)];
+      const line = pts.map(p => proj(p).join(",")).join(" ");
+      const [ax, ay] = proj(pts[0]), [bx, by] = proj(pts[pts.length - 1]);
+      const v = rec.monitored_vehicle;
+      const [vx, vy] = v ? proj(v.current_coord) : [ax, ay];
+      return `<svg viewBox="0 0 320 110" style="width:100%;height:100%;display:block">
+        <defs><pattern id="wggrid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M 22 0 L 0 0 0 22" fill="none" stroke="rgba(148,163,184,0.08)" stroke-width="1"/></pattern></defs>
+        <rect width="320" height="110" fill="url(#wggrid)"/>
+        <polyline points="${line}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="${line}" fill="none" stroke="${v ? v.accent_hex : "#38bdf8"}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${ax}" cy="${ay}" r="4.5" fill="#10b981" stroke="#fff" stroke-width="1.5"/>
+        <circle cx="${bx}" cy="${by}" r="4.5" fill="#ef4444" stroke="#fff" stroke-width="1.5"/>
+        <circle cx="${vx}" cy="${vy}" r="8" fill="#10b981" opacity="0.3"/><circle cx="${vx}" cy="${vy}" r="4" fill="#10b981" stroke="#fff" stroke-width="1.5"/>
+      </svg>`;
+    }
+    function miniSvgFleet(f) {
+      if (!f || !f.vehicles) return "";
+      const minLa = -6.38, maxLa = -6.12, minLo = 106.70, maxLo = 106.95;
+      const dots = f.vehicles.map(v => {
+        const x = (((v.current_coord.lon - minLo) / (maxLo - minLo)) * 320).toFixed(1);
+        const y = ((1 - (v.current_coord.lat - minLa) / (maxLa - minLa)) * 110).toFixed(1);
+        return `<circle cx="${x}" cy="${y}" r="6" fill="${v.accent_hex}" opacity="0.28"/><circle cx="${x}" cy="${y}" r="3.2" fill="${v.accent_hex}" stroke="#fff" stroke-width="1"/>`;
+      }).join("");
+      return `<svg viewBox="0 0 320 110" style="width:100%;height:100%;display:block">
+        <defs><pattern id="fggrid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M 22 0 L 0 0 0 22" fill="none" stroke="rgba(148,163,184,0.08)" stroke-width="1"/></pattern></defs>
+        <rect width="320" height="110" fill="url(#fggrid)"/>${dots}</svg>`;
+    }
+    function renderWidgets() {
+      const b = schedule || (combined && combined.schedule);
+      if (b) {
+        $("w1cnt").textContent = b.total_modes ? `${b.mode_index + 1}/${b.total_modes}` : "LIVE";
+        $("w1").innerHTML = `
+          <div class="row">
+            <span class="badge" style="background:${b.accent_hex}">${b.line_code}</span>
+            <div style="min-width:0;flex:1"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.stop_name}</b><span style="font-size:10.5px;color:#94a3b8">${b.direction}</span></div>
+            <div class="nav"><button onclick="slideWidgetStop(-1)">&lsaquo;</button><button onclick="slideWidgetStop(1)">&rsaquo;</button></div>
+          </div>
+          <div class="eta">${b.arrivals.slice(0, 3).map(a => `<div class="${a.eta_minutes <= 5 ? "soon" : ""}"><b>${a.eta_minutes} mnt</b><span>${a.scheduled_time} WIB</span></div>`).join("")}</div>`;
+      }
+      if (fleetWg) {
+        $("w2live").textContent = `● ${fleetWg.total_live} live`;
+        $("w2").innerHTML = `
+          <div class="wg-map">${miniSvgFleet(fleetWg)}</div>
+          <div class="wg-dock">${(fleetWg.by_operator || []).slice(0, 5).map(m => `<div><small>${m.operator_short}</small><b style="color:${m.accent_hex}">${m.active_count}</b></div>`).join("")}</div>
+          <div style="font-size:11px;color:#10b981;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">● ${(fleetWg.by_operator[0] || {}).sample_status || ""}</div>`;
+      }
+      const t = combined && combined.top_route;
+      if (t) {
+        $("w3spend").textContent = "Hari ini " + rpS(combined.today_spend_idr);
+        $("w3").innerHTML = `
+          ${b ? `<div class="row"><span class="badge" style="background:${b.accent_hex}">${b.line_code}</span><b style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.stop_name}</b><div class="nav"><button onclick="slideWidgetStop(-1)">&lsaquo;</button><button onclick="slideWidgetStop(1)">&rsaquo;</button></div></div>
+          <div class="eta">${b.arrivals.slice(0, 3).map(a => `<div class="${a.eta_minutes <= 5 ? "soon" : ""}"><b>${a.eta_minutes}m</b><span>${a.scheduled_time}</span></div>`).join("")}</div>` : ""}
+          <div class="wg-map">${miniSvgRoute(t)}</div>
+          <div style="margin-top:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:9px 11px">
+            <div style="display:flex;justify-content:space-between;font-size:12px"><b>${t.title}</b><span style="color:#38bdf8;font-weight:800">Skor ${t.overall_score}</span></div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px">${t.total_duration_min} mnt · ${rp(t.total_fare_idr)} · ${t.total_distance_km} km</div>
+          </div>`;
+      }
+    }
+
+    async function refreshFleetWidget() {
+      fleetWg = await fetch("/api/widget/fleet?limit=28").then(r => r.json()).catch(() => fleetWg);
+      renderWidgets();
+    }
+
+    /* ---------- boot ---------- */
+    (async function boot() {
+      if (new URLSearchParams(location.search).get("mobile") === "1") toggleIphone();
+      await loadStatic();
+      await Promise.all([runRoute(), lookupStop(), refreshFleet(), refreshCosts(), refreshFleetWidget()]);
+      setTimeout(() => map.invalidateSize(), 300);
+      window.addEventListener("resize", () => map.invalidateSize());
+      setInterval(() => {
+        if (activeArmada) refreshArmada(false);
+        else if (selRec >= 0) refreshRoutePositions();
+        else refreshFleet();
+        refreshFleetWidget();
+        if (!showFleet || activeArmada || selRec >= 0) fetch("/api/vehicles").then(r => r.json()).then(d => { $("liveBadge").textContent = `${d.count} armada · ${d.updated_at_wib.replace(" WIB", "")}`; });
+      }, 5000);
+      setTimeout(loadStatic, 4000);
+    })();
+  </script>
+</body>
+</html>

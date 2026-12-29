@@ -1,0 +1,14 @@
+[package]
+name = "commute-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ultra-lightweight single-thread Rust HTTP server powering CommutePulse iPhone widgets"
+
+[dependencies]
+commute-core = { path = "../commute-core" }
+axum = { version = "0.7", default-features = false, features = ["http1", "json", "query", "tokio"] }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "net", "process"] }
+tower-http = { version = "0.6", default-features = false, features = ["cors"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
