@@ -4,9 +4,13 @@ import WidgetKit
 struct CombinedEntry: TimelineEntry {
     let date: Date
     let board: ScheduleBoardDTO
-    let payload: CombinedWidgetDTO
+    let recommendations: [RouteRecommendationDTO]
+    let activeRecIndex: Int
+    let todaySpendIdr: Int
     let mapImage: UIImage?
     let stopQuery: String
+    let fromQuery: String
+    let toQuery: String
     let style: WidgetVisualStyle
 }
 
@@ -16,56 +20,89 @@ struct CombinedProvider: AppIntentTimelineProvider {
 
     func placeholder(in context: Context) -> CombinedEntry {
         let b = RustCoreBridge.shared.fetchStopSchedule(stop: "St. Tanjung Barat", armadaIndex: 0)!
-        let p = RustCoreBridge.shared.fetchCombined(modeIndex: 0, from: "St Tanjung Barat", to: "MRT Fatmawati")!
-        return CombinedEntry(date: Date(), board: b, payload: p, mapImage: nil, stopQuery: "St. Tanjung Barat", style: .oled)
+        let recs = RustCoreBridge.shared.recommendRoutes(from: "St. Tanjung Barat", to: "MRT Fatmawati Indomaret", priority: "balanced")?.recommendations ?? []
+        return CombinedEntry(
+            date: Date(),
+            board: b,
+            recommendations: recs,
+            activeRecIndex: 0,
+            todaySpendIdr: 0,
+            mapImage: nil,
+            stopQuery: "St. Tanjung Barat",
+            fromQuery: "St. Tanjung Barat",
+            toQuery: "MRT Fatmawati Indomaret",
+            style: SharedStore.widgetStyle
+        )
     }
 
     func snapshot(for configuration: FullWidgetConfigIntent, in context: Context) async -> CombinedEntry {
-        let stopQ = configuration.stop?.id ?? "St. Tanjung Barat"
-        let fromQ = configuration.fromStop?.id ?? "St. Tanjung Barat"
-        let toQ = configuration.toStop?.id ?? "MRT Fatmawati Indomaret"
+        let stopQ = configuration.stop?.id ?? SharedStore.selectedStop
+        let fromQ = configuration.fromStop?.id ?? SharedStore.fromStation
+        let toQ = configuration.toStop?.id ?? SharedStore.toStation
+        let prio = configuration.priority?.rawValue ?? SharedStore.routePriorityRaw
+        let style = configuration.style ?? SharedStore.widgetStyle
         let idx = SharedStore.armadaIndex(for: stopQ)
+
         let b = RustCoreBridge.shared.fetchStopSchedule(stop: stopQ, armadaIndex: idx)!
-        let p = RustCoreBridge.shared.fetchCombined(modeIndex: idx, from: fromQ, to: toQ)!
-        return CombinedEntry(date: Date(), board: b, payload: p, mapImage: nil, stopQuery: stopQ, style: configuration.style)
+        let recs = RustCoreBridge.shared.recommendRoutes(from: fromQ, to: toQ, priority: prio)?.recommendations ?? []
+        let altIdx = recs.isEmpty ? 0 : SharedStore.routeAltIndex(forFrom: fromQ, to: toQ) % recs.count
+        let spend = RustCoreBridge.shared.fetchCostSummary()?.todayIdr ?? 0
+        return CombinedEntry(
+            date: Date(),
+            board: b,
+            recommendations: recs,
+            activeRecIndex: altIdx,
+            todaySpendIdr: spend,
+            mapImage: nil,
+            stopQuery: stopQ,
+            fromQuery: fromQ,
+            toQuery: toQ,
+            style: style
+        )
     }
 
     func timeline(for configuration: FullWidgetConfigIntent, in context: Context) async -> Timeline<CombinedEntry> {
         let now = Date()
-        let stopQ = configuration.stop?.id ?? "St. Tanjung Barat"
-        let fromQ = configuration.fromStop?.id ?? "St. Tanjung Barat"
-        let toQ = configuration.toStop?.id ?? "MRT Fatmawati Indomaret"
+        let stopQ = configuration.stop?.id ?? SharedStore.selectedStop
+        let fromQ = configuration.fromStop?.id ?? SharedStore.fromStation
+        let toQ = configuration.toStop?.id ?? SharedStore.toStation
+        let prio = configuration.priority?.rawValue ?? SharedStore.routePriorityRaw
+        let style = configuration.style ?? SharedStore.widgetStyle
         let idx = SharedStore.armadaIndex(for: stopQ)
+
         let base = RustCoreBridge.shared.fetchStopSchedule(stop: stopQ, armadaIndex: idx)!
         async let enrichedTask = CommuteApiLive.shared.enrichScheduleBoard(base)
 
-        let recs = RustCoreBridge.shared.recommendRoutes(
-            from: fromQ,
-            to: toQ,
-            priority: configuration.priority.rawValue
-        )
-        let baseComb = RustCoreBridge.shared.fetchCombined(modeIndex: idx, from: fromQ, to: toQ)!
-        let topRoute = recs?.recommendations.first ?? baseComb.topRoute
-        let finalPayload = CombinedWidgetDTO(
-            schedule: baseComb.schedule,
-            topRoute: topRoute,
-            alternatives: Array((recs?.recommendations ?? []).dropFirst()),
-            todaySpendIdr: baseComb.todaySpendIdr,
-            updatedAtWib: baseComb.updatedAtWib
-        )
+        let recs = RustCoreBridge.shared.recommendRoutes(from: fromQ, to: toQ, priority: prio)?.recommendations ?? []
+        let altIdx = recs.isEmpty ? 0 : SharedStore.routeAltIndex(forFrom: fromQ, to: toQ) % recs.count
+        let spend = RustCoreBridge.shared.fetchCostSummary()?.todayIdr ?? 0
 
         var img: UIImage? = nil
-        if let top = topRoute {
+        if !recs.isEmpty {
+            let chosen = recs[altIdx]
             img = await WidgetMapRenderer.snapshot(
-                polyline: top.legs.flatMap(\.polyline),
-                vehicle: top.monitoredVehicle,
-                size: CGSize(width: 340, height: 112)
+                polyline: chosen.legs.flatMap(\.polyline),
+                vehicle: chosen.monitoredVehicle,
+                size: CGSize(width: 340, height: 108)
             )
         }
         let b = await enrichedTask
         let next = Calendar.current.date(byAdding: .minute, value: 4, to: now) ?? now.addingTimeInterval(240)
         return Timeline(
-            entries: [CombinedEntry(date: now, board: b, payload: finalPayload, mapImage: img, stopQuery: stopQ, style: configuration.style)],
+            entries: [
+                CombinedEntry(
+                    date: now,
+                    board: b,
+                    recommendations: recs,
+                    activeRecIndex: altIdx,
+                    todaySpendIdr: spend,
+                    mapImage: img,
+                    stopQuery: stopQ,
+                    fromQuery: fromQ,
+                    toQuery: toQ,
+                    style: style
+                )
+            ],
             policy: .after(next)
         )
     }
@@ -77,7 +114,10 @@ struct CombinedWidgetView: View {
     var body: some View {
         let s = entry.board
         let st = entry.style
-        VStack(alignment: .leading, spacing: 8) {
+        let chosen = entry.recommendations.isEmpty ? nil : entry.recommendations[entry.activeRecIndex % entry.recommendations.count]
+
+        VStack(alignment: .leading, spacing: 7) {
+            // 1. Top Strip: Halte + Slider (< 1/N >) across ALL armada at stop
             HStack(spacing: 6) {
                 Text(s.lineCode)
                     .font(.system(size: 11, weight: .black, design: .rounded))
@@ -133,29 +173,30 @@ struct CombinedWidgetView: View {
                             .foregroundStyle(st.secondaryText)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 5.5)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(item.etaMinutes <= 5 ? st.soonFill : st.cardFill))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(st.cardBorder, lineWidth: 0.6))
                 }
             }
 
+            // 2. Middle: Live GTFS Route Map Snapshot
             ZStack(alignment: .bottomLeading) {
                 if let img = entry.mapImage {
                     Image(uiImage: img)
                         .resizable()
                         .scaledToFill()
-                        .frame(height: 112)
+                        .frame(height: 108)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 } else {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(st.cardFill)
-                        .frame(height: 112)
+                        .frame(height: 108)
                 }
 
-                if let top = entry.payload.topRoute {
+                if let chosen {
                     HStack(spacing: 5) {
                         Circle().fill(Theme.emerald).frame(width: 6, height: 6)
-                        Text(top.monitoredVehicle.statusText)
+                        Text(chosen.monitoredVehicle.statusText)
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
@@ -167,37 +208,61 @@ struct CombinedWidgetView: View {
                 }
             }
 
-            if let top = entry.payload.topRoute {
+            // 3. Bottom: Route Alternative Switcher (< 1/3 >) + Metrics + Today Spend
+            if let chosen {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(top.title)
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    HStack(spacing: 5) {
+                        Text(chosen.title)
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
                             .foregroundStyle(st.primaryText)
                             .lineLimit(1)
                         Spacer()
-                        Text("Hari ini \(Theme.formatSpend(entry.payload.todaySpendIdr))")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        if entry.recommendations.count > 1 {
+                            Button(intent: SwitchRouteAltIntent(step: -1, total: entry.recommendations.count, fromName: entry.fromQuery, toName: entry.toQuery)) {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .frame(width: 18, height: 18)
+                                    .background(Color.white.opacity(0.08))
+                                    .foregroundStyle(st.primaryText)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            Button(intent: SwitchRouteAltIntent(step: 1, total: entry.recommendations.count, fromName: entry.fromQuery, toName: entry.toQuery)) {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .frame(width: 18, height: 18)
+                                    .background(Theme.sky.opacity(0.24))
+                                    .foregroundStyle(Theme.sky)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Text("Hari ini \(Theme.formatSpend(entry.todaySpendIdr))")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
+                            .padding(.vertical, 2)
                             .background(st.soonFill)
                             .foregroundStyle(st.soonText)
                             .clipShape(Capsule())
                     }
-                    HStack(spacing: 10) {
-                        Text("\(top.totalDurationMin) mnt")
+                    HStack(spacing: 8) {
+                        Text("\(chosen.totalDurationMin) mnt")
                         Text("·")
-                        Text(Theme.formatRupiah(top.totalFareIdr))
+                        Text(Theme.formatRupiah(chosen.totalFareIdr))
                             .foregroundStyle(Theme.sky)
                         Text("·")
-                        Text("\(String(format: "%.1f", top.totalDistanceKm)) km")
+                        Text("\(String(format: "%.1f", chosen.totalDistanceKm)) km")
+                        Spacer()
+                        Text("\(chosen.badge) \(entry.activeRecIndex + 1)/\(max(1, entry.recommendations.count))")
+                            .foregroundStyle(Theme.emerald)
                     }
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(st.secondaryText)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .padding(.vertical, 7)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(st.cardFill))
                 .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(st.cardBorder, lineWidth: 0.6))
             }
@@ -214,7 +279,7 @@ struct Widget3_CombinedWidget: Widget {
             CombinedWidgetView(entry: entry)
         }
         .configurationDisplayName("3. Full Fitur CommutePulse")
-        .description("Tahan widget → Edit Widget untuk pilih halte, asal/tujuan, & tema.")
+        .description("Geser armada halte di atas, geser alternatif rute & peta di bawah, plus biaya hari ini.")
         .supportedFamilies([.systemLarge])
     }
 }

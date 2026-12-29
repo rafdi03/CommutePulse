@@ -15,6 +15,15 @@ enum WidgetVisualStyle: String, CaseIterable, Codable, AppEnum {
         .glass: "Kaca Frosted Terang"
     ]
 
+    var label: String {
+        switch self {
+        case .oled: return "OLED"
+        case .cream: return "Krem"
+        case .forest: return "Hutan"
+        case .glass: return "Frosted"
+        }
+    }
+
     var bgGradient: LinearGradient {
         switch self {
         case .oled:
@@ -74,6 +83,32 @@ enum WidgetVisualStyle: String, CaseIterable, Codable, AppEnum {
         case .cream, .glass: return Color(hex: "#15803D")
         }
     }
+}
+
+enum Widget2MapMode: String, CaseIterable, Codable, AppEnum {
+    case routeMonitor = "route"
+    case allFleet = "fleet"
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Mode Widget 2"
+    static var caseDisplayRepresentations: [Widget2MapMode: DisplayRepresentation] = [
+        .routeMonitor: "Peta & Rekomendasi Rute (Dari → Ke)",
+        .allFleet: "Radar Seluruh Armada Jakarta"
+    ]
+}
+
+enum RoutePriorityOption: String, CaseIterable, Codable, AppEnum {
+    case balanced = "balanced"
+    case fastest = "fastest"
+    case cheapest = "cheapest"
+    case shortest = "shortest"
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Prioritas Rute"
+    static var caseDisplayRepresentations: [RoutePriorityOption: DisplayRepresentation] = [
+        .balanced: "Seimbang (Waktu/Biaya/Jarak)",
+        .fastest: "Waktu Tercepat",
+        .cheapest: "Biaya Termurah",
+        .shortest: "Jarak Terdekat"
+    ]
 }
 
 enum Theme {

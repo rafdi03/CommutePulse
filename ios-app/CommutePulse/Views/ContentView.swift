@@ -3,9 +3,9 @@ import SwiftUI
 struct ContentView: View {
     var body: some View {
         TabView {
-            ScheduleView()
+            WidgetHubView()
                 .tabItem {
-                    Label("Jadwal", systemImage: "clock.fill")
+                    Label("Widget Saya", systemImage: "square.grid.2x2.fill")
                 }
 
             RoutePlannerView()

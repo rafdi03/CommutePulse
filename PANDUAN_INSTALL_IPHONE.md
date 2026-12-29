@@ -56,18 +56,17 @@ Pilih **salah satu** dari dua aplikasi pemasang gratis berikut:
 
 Setelah aplikasi **CommutePulse** terinstall (buka sekali saja agar izin jaringan & App Group aktif), Anda langsung bisa memasang ke-3 widget ke Home Screen:
 
-1. **Tahan area kosong di Home Screen iPhone** sampai ikon bergetar → ketuk **`+`** *(atau Edit → Add Widget)* di pojok kiri atas.
-2. Cari **`CommutePulse`**, lalu tambahkan ke-3 widget ini:
-   - **Widget 1 — `1. Jadwal Armada Halte` *(ukuran Small / Medium)***
-     - Menampilkan jadwal & estimasi tiba (`mnt` & jam WIB) serta tarif armada.
-     - **Cara ganti halte & gaya:** **Tahan Widget 1 → ketuk *Edit Widget*** → ketik & pilih **Titik Halte / Stasiun** mana saja (`St. Tanjung Barat`, `MRT Fatmawati`, `Bojonggede`, dll.) + pilih **Gaya Tampilan** (`OLED Dark 2026`, `Krem Minimal`, `Hutan Matte`, `Kaca Frosted`).
-     - **Cara geser armada:** Langsung di Home Screen, ketuk tombol **`‹` / `›`** pada Widget 1 untuk bergantian melihat seluruh armada yang melewati halte tersebut (`B ↔ D21 ↔ 4B ↔ 9H`, dll.) tanpa membuka aplikasi!
-   - **Widget 2 — `2. Seluruh Armada Realtime` *(ukuran Large)***
-     - Menampilkan peta Jakarta gelap/terang beserta posisi titik seluruh moda (`KRL`, `MRT`, `TJ`, `JAK`, `LRT`) dan jumlah armada aktif per operator.
-     - **Tahan Widget 2 → *Edit Widget*** untuk mengganti tema warna.
-   - **Widget 3 — `3. Full Fitur CommutePulse` *(ukuran Large)***
-     - Gabungan lengkap: jadwal halte & tombol geser `‹ / ›` + peta mini jalur GTFS resmi + rekomendasi rute terbaik (`Waktu · Biaya · Jarak` + Skor) + total pengeluaran transport hari ini.
-     - **Tahan Widget 3 → *Edit Widget*** untuk memilih **Halte Jadwal**, **Dari**, **Ke Tujuan**, **Prioritas** (*Seimbang / Tercepat / Termurah / Terdekat*), dan **Gaya Tampilan**.
+1. **Atur langsung dari Layar Awal Aplikasi (`Widget Saya`):**
+   Begitu aplikasi **CommutePulse** dibuka, halaman pertama langsung menampilkan **3 kartu Widget** persis seperti di Home Screen:
+   - **Kartu Widget 1:** Ketik **Halte / Stasiun** mana saja (otomatis autocomplete) → langsung muncul semua armada lewat halte itu untuk digeser (`‹` / `›`).
+   - **Kartu Widget 2:** Ketik **Dari** & **Ke Tujuan** + prioritas (*Terbaik / Tercepat / Termurah / Terdekat*) → langsung muncul **peta posisi armada + perbandingan rute** (`Waktu · Biaya · Jarak`).
+   - **Kartu Widget 3:** Gabungan keduanya + total biaya hari ini — semua perubahan otomatis tersinkron ke Home Screen iPhone!
+
+2. **Pasang ke-3 Widget ke Home Screen:**
+   Tahan area kosong di Home Screen iPhone sampai ikon bergetar → ketuk **`+`** di pojok kiri atas → cari **`CommutePulse`**, lalu tambahkan:
+   - **Widget 1 — `1. Jadwal Armada Halte` *(Small / Medium)***: Tap **`‹` / `›`** langsung di widget Home Screen untuk geser seluruh armada di halte pilihan. Tahan → *Edit Widget* untuk mengunci ke halte lain.
+   - **Widget 2 — `2. Peta Monitoring & Rekomendasi Rute` *(Large)***: Menampilkan peta posisi armada di rute terpilih (`Dari → Ke`), perbandingan **Waktu, Biaya, Jarak**, serta tombol **`‹` / `›`** langsung di widget untuk geser antar rute alternatif (`D21 ↔ JAK95 ↔ KRL+MRT`).
+   - **Widget 3 — `3. Full Fitur CommutePulse` *(Large)***: Bisa gonta-ganti baik armada halte (`‹` / `›` di atas) maupun alternatif rute & peta (`‹` / `›` di bawah) + pantau total ongkos hari ini.
 
 ---
 

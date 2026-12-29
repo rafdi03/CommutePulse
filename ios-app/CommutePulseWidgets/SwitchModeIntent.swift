@@ -13,9 +13,6 @@ struct StopEntity: AppEntity, Identifiable {
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(id)", subtitle: "\(subtitle)")
     }
-
-    static let defaultTanjungBarat = StopEntity(id: "St. Tanjung Barat", subtitle: "KRL B · TJ D21 · 4B · 9H")
-    static let defaultFatmawati = StopEntity(id: "MRT Fatmawati Indomaret", subtitle: "MRT NS · TJ D21 · JAK95")
 }
 
 struct StopEntityQuery: EntityStringQuery {
@@ -51,69 +48,66 @@ struct StopEntityQuery: EntityStringQuery {
     }
 
     func defaultResult() async -> StopEntity? {
-        Self.presets.first
+        nil
     }
 }
 
-enum RoutePriorityOption: String, CaseIterable, Codable, AppEnum {
-    case balanced = "balanced"
-    case fastest = "fastest"
-    case cheapest = "cheapest"
-    case shortest = "shortest"
-
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Prioritas Rute"
-    static var caseDisplayRepresentations: [RoutePriorityOption: DisplayRepresentation] = [
-        .balanced: "Seimbang (Waktu/Biaya/Jarak)",
-        .fastest: "Waktu Tercepat",
-        .cheapest: "Biaya Termurah",
-        .shortest: "Jarak Terdekat"
-    ]
-}
-
-// MARK: - Edit Widget Configurations (Hold Widget -> Edit Widget on iPhone)
+// MARK: - Edit Widget Configurations (Optional nil = otomatis ikuti pilihan di Layar Awal Aplikasi!)
 
 struct StopWidgetConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Atur Halte & Gaya Widget 1"
-    static var description = IntentDescription("Pilih titik halte/stasiun, lalu geser semua armada lewat halte itu langsung di widget.")
+    static var description = IntentDescription("Kosongkan untuk otomatis mengikuti Halte & Gaya yang Anda pilih di aplikasi.")
 
-    @Parameter(title: "Titik Halte / Stasiun", default: StopEntity.defaultTanjungBarat)
+    @Parameter(title: "Titik Halte / Stasiun")
     var stop: StopEntity?
 
-    @Parameter(title: "Gaya Tampilan", default: .oled)
-    var style: WidgetVisualStyle
+    @Parameter(title: "Gaya Tampilan")
+    var style: WidgetVisualStyle?
 }
 
 struct FleetWidgetConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Atur Gaya Widget 2"
-    static var description = IntentDescription("Tampilkan peta posisi seluruh armada Jabodetabek realtime.")
+    static var title: LocalizedStringResource = "Atur Peta & Rute Widget 2"
+    static var description = IntentDescription("Pilih Dari → Ke Tujuan untuk pantau rute & posisi armada, atau mode Radar Semua Armada.")
 
-    @Parameter(title: "Gaya Tampilan", default: .oled)
-    var style: WidgetVisualStyle
+    @Parameter(title: "Mode Peta")
+    var mapMode: Widget2MapMode?
+
+    @Parameter(title: "Dari (Titik Awal)")
+    var fromStop: StopEntity?
+
+    @Parameter(title: "Ke Tujuan")
+    var toStop: StopEntity?
+
+    @Parameter(title: "Prioritas")
+    var priority: RoutePriorityOption?
+
+    @Parameter(title: "Gaya Tampilan")
+    var style: WidgetVisualStyle?
 }
 
 struct FullWidgetConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Atur Widget 3 (Full Fitur)"
-    static var description = IntentDescription("Pilih halte jadwal, asal → tujuan peta rekomendasi, dan gaya widget.")
+    static var title: LocalizedStringResource = "Atur Widget 3 (Kombinasi)"
+    static var description = IntentDescription("Kosongkan untuk otomatis mengikuti settingan dari aplikasi CommutePulse.")
 
-    @Parameter(title: "Halte Jadwal", default: StopEntity.defaultTanjungBarat)
+    @Parameter(title: "Halte Jadwal")
     var stop: StopEntity?
 
-    @Parameter(title: "Dari", default: StopEntity.defaultTanjungBarat)
+    @Parameter(title: "Dari (Titik Awal)")
     var fromStop: StopEntity?
 
-    @Parameter(title: "Ke Tujuan", default: StopEntity.defaultFatmawati)
+    @Parameter(title: "Ke Tujuan")
     var toStop: StopEntity?
 
-    @Parameter(title: "Prioritas", default: .balanced)
-    var priority: RoutePriorityOption
+    @Parameter(title: "Prioritas")
+    var priority: RoutePriorityOption?
 
-    @Parameter(title: "Gaya Tampilan", default: .oled)
-    var style: WidgetVisualStyle
+    @Parameter(title: "Gaya Tampilan")
+    var style: WidgetVisualStyle?
 }
 
-// MARK: - Interactive Home Screen Armada Switcher (< 1/4 >)
+// MARK: - Interactive Home Screen Widget Sliders
 
-/// iOS 17+ Interactive Widget Intent: slide directly across every armada passing the selected stop.
+/// Geser antar semua armada yang melewati halte pilihan langsung di Widget 1 & Widget 3.
 struct SwitchModeIntent: AppIntent {
     static var title: LocalizedStringResource = "Ganti Armada di Halte"
     static var description = IntentDescription("Geser antar armada yang melewati halte pilihan langsung di Home Screen.")
@@ -144,6 +138,47 @@ struct SwitchModeIntent: AppIntent {
         let current = SharedStore.armadaIndex(for: stopName)
         let next = (current + step + count) % count
         SharedStore.setArmadaIndex(next, for: stopName)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+/// Geser antar alternatif rekomendasi rute (misal D21 <-> JAK95 <-> KRL+MRT) langsung di Widget 2 & Widget 3.
+struct SwitchRouteAltIntent: AppIntent {
+    static var title: LocalizedStringResource = "Ganti Alternatif Rute"
+    static var description = IntentDescription("Bandingkan & pantau armada alternatif rekomendasi rute langsung di Home Screen.")
+
+    @Parameter(title: "Step")
+    var step: Int
+
+    @Parameter(title: "Total")
+    var total: Int
+
+    @Parameter(title: "From Name")
+    var fromName: String
+
+    @Parameter(title: "To Name")
+    var toName: String
+
+    init() {
+        self.step = 1
+        self.total = 3
+        self.fromName = SharedStore.fromStation
+        self.toName = SharedStore.toStation
+    }
+
+    init(step: Int, total: Int = 3, fromName: String = SharedStore.fromStation, toName: String = SharedStore.toStation) {
+        self.step = step
+        self.total = max(1, total)
+        self.fromName = fromName
+        self.toName = toName
+    }
+
+    func perform() async throws -> some IntentResult {
+        let count = max(1, total)
+        let current = SharedStore.routeAltIndex(forFrom: fromName, to: toName)
+        let next = (current + step + count) % count
+        SharedStore.setRouteAltIndex(next, forFrom: fromName, to: toName)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

@@ -43,13 +43,46 @@ enum SharedStore {
     }
 
     static var fromStation: String {
-        get { defaults.string(forKey: fromStationKey) ?? "St Tanjung Barat" }
+        get { defaults.string(forKey: fromStationKey) ?? "St. Tanjung Barat" }
         set { defaults.set(newValue, forKey: fromStationKey) }
     }
 
     static var toStation: String {
-        get { defaults.string(forKey: toStationKey) ?? "MRT Fatmawati" }
+        get { defaults.string(forKey: toStationKey) ?? "MRT Fatmawati Indomaret" }
         set { defaults.set(newValue, forKey: toStationKey) }
+    }
+
+    static var widgetStyleRaw: String {
+        get { defaults.string(forKey: "widget_visual_style") ?? "oled" }
+        set { defaults.set(newValue, forKey: "widget_visual_style") }
+    }
+
+    static var widgetStyle: WidgetVisualStyle {
+        WidgetVisualStyle(rawValue: widgetStyleRaw) ?? .oled
+    }
+
+    static var routePriorityRaw: String {
+        get { defaults.string(forKey: "widget_route_priority") ?? "balanced" }
+        set { defaults.set(newValue, forKey: "widget_route_priority") }
+    }
+
+    static var widget2ModeRaw: String {
+        get { defaults.string(forKey: "widget2_map_mode") ?? "route" }
+        set { defaults.set(newValue, forKey: "widget2_map_mode") }
+    }
+
+    static var widget2Mode: Widget2MapMode {
+        Widget2MapMode(rawValue: widget2ModeRaw) ?? .routeMonitor
+    }
+
+    static func routeAltIndex(forFrom: String, to: String) -> Int {
+        let key = "widget_route_alt_\(forFrom.lowercased())_\(to.lowercased())"
+        return defaults.integer(forKey: key)
+    }
+
+    static func setRouteAltIndex(_ index: Int, forFrom: String, to: String) {
+        let key = "widget_route_alt_\(forFrom.lowercased())_\(to.lowercased())"
+        defaults.set(max(0, index), forKey: key)
     }
 
     static var costStoragePath: String {

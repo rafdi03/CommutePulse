@@ -14,25 +14,27 @@ struct ScheduleProvider: AppIntentTimelineProvider {
 
     func placeholder(in context: Context) -> ScheduleEntry {
         let fallback = RustCoreBridge.shared.fetchStopSchedule(stop: "St. Tanjung Barat", armadaIndex: 0)!
-        return ScheduleEntry(date: Date(), board: fallback, stopQuery: "St. Tanjung Barat", style: .oled)
+        return ScheduleEntry(date: Date(), board: fallback, stopQuery: "St. Tanjung Barat", style: SharedStore.widgetStyle)
     }
 
     func snapshot(for configuration: StopWidgetConfigIntent, in context: Context) async -> ScheduleEntry {
-        let q = configuration.stop?.id ?? "St. Tanjung Barat"
+        let q = configuration.stop?.id ?? SharedStore.selectedStop
+        let style = configuration.style ?? SharedStore.widgetStyle
         let idx = SharedStore.armadaIndex(for: q)
         let board = RustCoreBridge.shared.fetchStopSchedule(stop: q, armadaIndex: idx)!
-        return ScheduleEntry(date: Date(), board: board, stopQuery: q, style: configuration.style)
+        return ScheduleEntry(date: Date(), board: board, stopQuery: q, style: style)
     }
 
     func timeline(for configuration: StopWidgetConfigIntent, in context: Context) async -> Timeline<ScheduleEntry> {
         let now = Date()
-        let q = configuration.stop?.id ?? "St. Tanjung Barat"
+        let q = configuration.stop?.id ?? SharedStore.selectedStop
+        let style = configuration.style ?? SharedStore.widgetStyle
         let idx = SharedStore.armadaIndex(for: q)
         let base = RustCoreBridge.shared.fetchStopSchedule(stop: q, armadaIndex: idx)!
         let enriched = await CommuteApiLive.shared.enrichScheduleBoard(base)
         let nextRefresh = Calendar.current.date(byAdding: .minute, value: 4, to: now) ?? now.addingTimeInterval(240)
         return Timeline(
-            entries: [ScheduleEntry(date: now, board: enriched, stopQuery: q, style: configuration.style)],
+            entries: [ScheduleEntry(date: now, board: enriched, stopQuery: q, style: style)],
             policy: .after(nextRefresh)
         )
     }
