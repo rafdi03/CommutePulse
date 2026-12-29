@@ -4,32 +4,17 @@ Aplikasi **CommutePulse** ini **berdiri sendiri 100% di iPhone** — tidak perlu
 
 ---
 
-## Bagian 1 · Upload Project ke GitHub (`rafdi03`) & Build File `.ipa`
+## Bagian 1 · Download Langsung File `.ipa` dari GitHub (Sudah Selesai Di-Build!)
 
-Karena laptop memakai Windows, kompilasi Xcode menjadi aplikasi iOS (`.ipa`) dikerjakan otomatis dan gratis oleh server macOS milik GitHub lewat `.github/workflows/ios-build.yml`.
+Build iOS `.ipa` resmi sudah berhasil dicompile otomatis lewat GitHub Actions (`2.0 MB`, sudah berisi mesin Rust + aplikasi utama + 3 WidgetKit arm64 untuk iPhone 11 Pro):
 
-1. **Buat Repository Kosong di GitHub:**
-   - Buka https://github.com/new (login sebagai `rafdi03`).
-   - Isi **Repository name**: `CommutePulse` *(bisa Public atau Private)*.
-   - **Jangan** centang "Add a README file" atau ".gitignore" (biarkan kosong) → klik **Create repository**.
+- **Download Langsung di iPhone / Laptop (Tanpa Ekstrak ZIP):**  
+  👉 **`https://github.com/rafdi03/CommutePulse/releases/tag/v1.0.0`** → ketuk **`CommutePulse-unsigned.ipa`**  
+  *(File hasil unduhan juga sudah tersimpan siap pakai di laptop Anda: `release-out\CommutePulse-unsigned.ipa`)*
 
-2. **Push Project dari Laptop ke GitHub:**
-   Buka Command Prompt / PowerShell di folder project, lalu jalankan:
-   ```powershell
-   cd "C:\Users\Rafdi\OneDrive\Dokumen\Kerjaan\CommutePulse"
-   git push -u origin main
-   ```
-   *(Repo git lokal + `.gitignore` sudah disiapkan & di-commit rapi sehingga file `target/` yang besar tidak ikut ter-upload).*
-
-3. **Jalankan Build `.ipa` Otomatis di GitHub Actions:**
-   - Buka repository `https://github.com/rafdi03/CommutePulse` di browser.
-   - Masuk ke tab **Actions**.
-   - Klik workflow **`Build CommutePulse iOS (.ipa)`** *(jika belum jalan otomatis, klik **`Run workflow`** → **`Run workflow`**)*.
-   - Tunggu ~4–6 menit sampai ikon berubah menjadi centang hijau ✅.
-
-4. **Download File `.ipa`:**
-   - Klik hasil run workflow yang sudah hijau → gulir ke paling bawah ke bagian **Artifacts**.
-   - Klik **`CommutePulse-iOS-IPA`** untuk mengunduh ZIP-nya, lalu ekstrak dan Anda akan mendapat file **`CommutePulse-unsigned.ipa`**.
+- **Jika Nanti Ingin Build Ulang Setelah Mengubah Kode:**
+  1. Push perubahan ke GitHub (`git push origin main`).
+  2. Buka `https://github.com/rafdi03/CommutePulse/actions` → workflow **`Build CommutePulse iOS (.ipa)`** → unduh artifact **`CommutePulse-iOS-IPA`**.
 
 ---
 

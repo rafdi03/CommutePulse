@@ -1,4 +1,5 @@
 /target/
+/release-out/
 commute_costs.json
 ios-app/build/
 ios-app/Frameworks/
